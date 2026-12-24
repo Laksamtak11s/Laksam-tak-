@@ -123,6 +123,47 @@ function waOrder(no, d, items) {
   return waNum() ? `https://wa.me/${waNum()}?text=${encodeURIComponent(text)}` : "";
 }
 
+const DEFAULT_CATS = [
+  { id: "c0", name: "মুদি বাজার", icon: "🛒", image: "" },
+  { id: "c1", name: "শাক-সবজি", icon: "🥬", image: "" },
+  { id: "c2", name: "ফল", icon: "🍎", image: "" },
+  { id: "c3", name: "মাছ-মাংস", icon: "🐟", image: "" },
+  { id: "c4", name: "ইলেকট্রনিক্স", icon: "📱", image: "" },
+  { id: "c5", name: "পোশাক", icon: "👕", image: "" },
+];
+
+const DEFAULT_PRODS = [
+  { id: "p0", name: "মিনিকেট চাল ৫ কেজি", category_id: "c0", price: 390, old_price: 420, description: "নমুনা পণ্য — অ্যাডমিন থেকে বদলান বা মুছুন", image: "", in_stock: true },
+  { id: "p1", name: "সয়াবিন তেল ১ লিটার", category_id: "c0", price: 180, old_price: 190, description: "নমুনা পণ্য — অ্যাডমিন থেকে বদলান বা মুছুন", image: "", in_stock: true },
+  { id: "p2", name: "টাটকা আলু ১ কেজি", category_id: "c1", price: 30, old_price: 0, description: "নমুনা পণ্য — অ্যাডমিন থেকে বদলান বা মুছুন", image: "", in_stock: true },
+  { id: "p3", name: "দেশি ডিম ১২টি", category_id: "c3", price: 180, old_price: 200, description: "নমুনা পণ্য — অ্যাডমিন থেকে বদলান বা মুছুন", image: "", in_stock: true },
+];
+
+function readOldIDB() {
+  return new Promise((res) => {
+    try {
+      const req = indexedDB.open("lsb", 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv"); };
+      req.onerror = () => res(null);
+      req.onsuccess = () => {
+        const idb = req.result;
+        if (!idb.objectStoreNames.contains("kv")) return res(null);
+        const get = (k) => new Promise((r) => {
+          const g = idb.transaction("kv").objectStore("kv").get(k);
+          g.onsuccess = () => r(g.result);
+          g.onerror = () => r(null);
+        });
+        Promise.all([get("categories"), get("products"), get("settings")])
+          .then(([c, p, s]) => res({ cats: Array.isArray(c) ? c : [], prods: Array.isArray(p) ? p : [], settings: s || null }))
+          .catch(() => res(null));
+      };
+    } catch { res(null); }
+  });
+}
+
+let autoSyncRan = false;
+let firestoreHasData = false;
+
 /* ---------- Firestore Data Layer ---------- */
 const db = {
   async load() {
@@ -134,10 +175,25 @@ const db = {
       ]);
       const rawS = sSnap.exists() ? sSnap.data() : {};
       S = { ...DEFAULTS, ...rawS, banners: Array.isArray(rawS.banners) ? rawS.banners : [] };
-      cats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      const fsCats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-      prods = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      const fsProds = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+
+      firestoreHasData = fsCats.length > 0 || fsProds.length > 0;
+      if (firestoreHasData) {
+        cats = fsCats;
+        prods = fsProds;
+      } else {
+        const old = await readOldIDB();
+        cats = old?.cats?.length ? old.cats : DEFAULT_CATS;
+        prods = old?.prods?.length ? old.prods : DEFAULT_PRODS;
+        if (isAdmin && !autoSyncRan) {
+          autoSyncRan = true;
+          await this.syncInitialToFirestore(cats, prods, old?.settings);
+          return this.load();
+        }
+      }
     } catch (err) {
       handleFirestoreError(err, "list", "lt_settings/lt_categories/lt_products");
     }
@@ -153,6 +209,37 @@ const db = {
       }
     } else {
       orders = [];
+    }
+  },
+
+  async syncInitialToFirestore(srcCats, srcProds, oldSettings) {
+    const idMap = {};
+    for (const c of srcCats) {
+      const img = safeImg(c.image);
+      const ref = await addDoc(collection(fsDb, "lt_categories"), {
+        name: String(c.name || "ক্যাটাগরি").slice(0, 80),
+        icon: String(c.icon || "📦").slice(0, 10),
+        image: img.length <= 450000 ? img : "",
+        createdAt: serverTimestamp(),
+      });
+      idMap[c.id] = ref.id;
+    }
+    for (const p of srcProds) {
+      const img = safeImg(p.image);
+      await addDoc(collection(fsDb, "lt_products"), {
+        name: String(p.name || "পণ্য").slice(0, 150),
+        category_id: idMap[p.category_id] || "",
+        price: Math.max(0, Number(p.price || 0)),
+        old_price: Math.max(0, Number(p.old_price || 0)),
+        description: String(p.description || "").slice(0, 1000),
+        image: img.length <= 450000 ? img : "",
+        in_stock: p.in_stock !== false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    if (oldSettings && typeof oldSettings === "object") {
+      await this.settings({ ...DEFAULTS, ...oldSettings, whatsapp: oldSettings.whatsapp || SHOP_WHATSAPP });
     }
   },
 
