@@ -1,621 +1,70 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TAK BD Laksam</title>
-  <style>
-    :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --accent: #f59e0b;
-      --bg: #f3f4f6;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --danger: #dc2626;
-      --border: #e5e7eb;
-      --wa: #16a34a;
-      --card-radius: 12px;
-      --font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font-family); }
-    body { background: var(--bg); color: var(--text); padding-bottom: 70px; transition: background 0.2s, color 0.2s; }
-
-    header {
-      background: var(--primary);
-      color: white;
-      padding: 12px 16px;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
-    }
-    .header-top {
-      max-width: 1100px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.3px; }
-    .header-actions { display: flex; align-items: center; gap: 10px; }
-    .cart-btn {
-      background: rgba(255,255,255,0.18);
-      border: 1px solid rgba(255,255,255,0.3);
-      color: white;
-      padding: 7px 12px;
-      border-radius: 999px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .cart-count {
-      background: var(--accent);
-      color: #111;
-      border-radius: 999px;
-      padding: 1px 7px;
-      font-size: 0.8rem;
-      font-weight: 800;
-    }
-    .search-wrap { max-width: 1100px; margin: 10px auto 0; }
-    .search-input {
-      width: 100%;
-      padding: 9px 14px;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-
-    .announcement {
-      background: #fef3c7;
-      color: #92400e;
-      text-align: center;
-      padding: 7px 12px;
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .announcement:empty { display: none; }
-    .alert-banner {
-      display: none;
-      background: #fee2e2;
-      color: #991b1b;
-      padding: 10px 14px;
-      text-align: center;
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .alert-banner.show { display: block; }
-    .alert-banner a { color: #991b1b; text-decoration: underline; }
-    .hero { max-width: 1100px; margin: 14px auto; padding: 0 14px; }
-    .hero-box {
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      color: white;
-      padding: 0;
-      overflow: hidden;
-      border-radius: var(--card-radius);
-      box-shadow: 0 4px 14px rgba(0,0,0,0.14);
-    }
-    .hero-box.hero-solid { background: var(--primary); }
-    .hero-box.hero-minimal {
-      background: var(--card);
-      color: var(--text);
-      border: 2px solid var(--primary);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-    }
-    .hero-box.has-image {
-      position: relative;
-      padding: 0;
-      overflow: hidden;
-      background: #111827;
-      border: none;
-    }
-    .hero-banner-img {
-      width: 100%;
-      max-height: 280px;
-      object-fit: cover;
-      display: block;
-    }
-    .hero-overlay {
-      padding: 22px 18px;
-    }
-    .hero-box.has-image .hero-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      background: linear-gradient(to top, rgba(0,0,0,0.68), rgba(0,0,0,0.12) 60%, transparent);
-      color: #ffffff;
-    }
-    .hero-box.has-image .hero-overlay:empty,
-    .hero-box.has-image .hero-overlay.empty-text { display: none; }
-    .hero-box h1 { font-size: 1.45rem; margin-bottom: 6px; }
-    .hero-box p { font-size: 0.95rem; opacity: 0.92; }
-    .banner-preview {
-      width: 100%;
-      max-height: 150px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-top: 8px;
-      display: none;
-    }
-
-    .container { max-width: 1100px; margin: 0 auto; padding: 0 14px; }
-    .cats {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 6px 0 14px;
-      scrollbar-width: none;
-    }
-    .cats::-webkit-scrollbar { display: none; }
-    .cat-btn {
-      background: var(--card);
-      border: 1px solid var(--border);
-      padding: 7px 14px;
-      border-radius: 999px;
-      white-space: nowrap;
-      cursor: pointer;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .cat-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
-
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .grid.cols-1 { grid-template-columns: 1fr; }
-    @media (min-width: 720px) {
-      .grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
-      .grid.cols-1 { grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    }
-    .card {
-      background: var(--card);
-      border-radius: var(--card-radius);
-      overflow: hidden;
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-    }
-    .card-img-wrap {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: #f9fafb;
-      position: relative;
-      overflow: hidden;
-    }
-    .card-img { width: 100%; height: 100%; object-fit: cover; }
-    .badge {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      background: rgba(17,24,39,0.75);
-      color: white;
-      font-size: 0.72rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
-    .card-body { padding: 10px; display: flex; flex-direction: column; flex: 1; }
-    .card-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; color: var(--text); }
-    .card-desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; flex: 1; }
-    .card-price { font-size: 1.05rem; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
-    .btn {
-      width: 100%;
-      padding: 9px 10px;
-      border: none;
-      border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 0.9rem;
-      display: inline-block;
-      text-align: center;
-      text-decoration: none;
-    }
-    .btn:disabled { opacity: 0.6; cursor: wait; }
-    .btn-primary { background: var(--primary); color: white; }
-    .btn-primary:hover { background: var(--primary-dark); }
-    .btn-wa { background: var(--wa); color: white; }
-    .btn-secondary { background: #e5e7eb; color: #111827; }
-    .btn-danger { background: var(--danger); color: white; }
-    .btn-sm { padding: 6px 10px; font-size: 0.82rem; width: auto; }
-
-    footer {
-      margin-top: 30px;
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      padding: 18px 14px;
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.88rem;
-    }
-    .footer-actions { margin-top: 8px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
-    .admin-trigger {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 5px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.8rem;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      z-index: 999;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #ffffff;
-      color: #111827;
-      width: 100%;
-      max-width: 560px;
-      max-height: 90vh;
-      overflow-y: auto;
-      border-radius: 14px;
-      padding: 18px;
-    }
-    .modal-lg { max-width: 820px; }
-    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
-    @media (min-width: 560px) { .preset-grid { grid-template-columns: repeat(3, 1fr); } }
-    .preset-btn {
-      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-      border: 1px solid #d1d5db; border-radius: 10px; background: #fff;
-      cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #111827; text-align: left;
-    }
-    .preset-btn:hover { border-color: var(--primary); background: #f9fafb; }
-    .preset-swatches { display: flex; gap: 3px; flex-shrink: 0; }
-    .preset-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.18); }
-    .color-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
-    @media (min-width: 560px) { .color-grid { grid-template-columns: repeat(3, 1fr); } }
-    .color-field {
-      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-      border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb;
-    }
-    .color-field input[type="color"] {
-      width: 34px; height: 30px; border: none; background: transparent; cursor: pointer; padding: 0;
-    }
-    .color-field span { font-size: 0.82rem; font-weight: 700; color: #374151; }
-    .design-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 480px) { .design-grid { grid-template-columns: 1fr; } }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .close-btn {
-      background: #f3f4f6;
-      border: none;
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      font-size: 1.1rem;
-      cursor: pointer;
-    }
-
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 4px; }
-    .form-control {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      font-size: 0.94rem;
-    }
-    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-    .img-preview {
-      width: 100px;
-      height: 100px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-top: 8px;
-      display: none;
-    }
-
-    .cart-item, .admin-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-    }
-    .admin-item img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; }
-    .admin-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
-    .tab-btn {
-      padding: 7px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #f9fafb;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.85rem;
-    }
-    .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .order-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: #f9fafb;
-    }
-    .empty { text-align: center; padding: 30px 10px; color: var(--muted); grid-column: 1 / -1; }
-    .success-box { text-align: center; }
-    .success-box p { margin: 10px 0 16px; color: var(--muted); }
-    .qty-ctrl { display: flex; align-items: center; gap: 6px; }
-    .qty-btn {
-      width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
-      background: #f3f4f6; font-weight: 800; cursor: pointer; font-size: 1rem; line-height: 1;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laksam TAK — লাকসামের সবকিছু, এখন অনলাইনে!</title>
+<style>
+:root{--c:#f26b1d;--bg:#f7f7f9;--t:#1d1d28;--m:#777}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:84px}
+.wrap{max-width:640px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+img{display:block;max-width:100%}
+header{background:var(--c) center/cover;color:#fff;padding:12px 14px 14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;text-shadow:0 1px 4px #0006;cursor:pointer}
+.brand img{height:46px;width:46px;object-fit:contain;background:#fff;border-radius:10px}
+header h2{text-align:center;font-size:17px;margin:6px 0 10px;text-shadow:0 1px 4px #0006}
+.search{display:flex;background:#fff;border-radius:8px;overflow:hidden}
+.search input{flex:1;border:0;padding:12px;outline:0;color:#222;min-width:0}
+.search button{padding:0 18px;background:var(--c);color:#fff;border:3px solid #fff;border-radius:10px}
+.notice{background:#fff7d6;padding:8px 14px;font-size:14px;text-align:center}
+.banner{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:10px 12px;scrollbar-width:none}
+.banner>*{flex:0 0 100%;scroll-snap-align:center;border-radius:14px;aspect-ratio:2/1;object-fit:cover;box-shadow:0 3px 10px #0002}
+.hero{background:linear-gradient(120deg,var(--c),#ffb347);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px}
+.title{background:var(--c);color:#fff;text-align:center;padding:12px;font-weight:700;margin:8px 12px 0;border-radius:8px 8px 0 0}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#fff;margin:0 12px;padding:10px}
+.cat{border:1px solid #eee;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.pic{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:44px;background:#fff3e8}
+.cat span{background:var(--c);color:#fff;border-radius:12px;padding:4px 8px;font-size:14px;width:100%;text-align:center}
+h3.sec{margin:18px 14px 10px;font-size:21px;border-bottom:3px solid var(--c);display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:0 12px}
+.card{background:#fff;border-radius:14px;padding:8px;position:relative;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 6px #0001}
+.off{position:absolute;top:8px;left:8px;background:#19b56b;color:#fff;font-size:13px;padding:2px 8px;border-radius:6px}
+.heart{position:absolute;top:8px;right:8px;font-size:22px;background:#fffc;border-radius:50%;width:34px;height:34px;color:#e5396b}
+.price b{color:var(--c);font-size:18px}.price s{color:var(--m);font-size:14px;margin-left:6px}
+.btn{background:var(--c);color:#fff;border-radius:10px;padding:11px 14px;font-weight:600;width:100%;display:block;text-align:center;text-decoration:none}
+.btn.alt{background:#eee;color:#222}.btn.red{background:#d63a3a}.btn.wa{background:#128c4a;color:#fff}
+.btn:disabled{opacity:.5}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--c);display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{color:#fff;font-size:13px;position:relative;min-width:56px}
+nav button i{display:block;font-style:normal;font-size:22px}
+.badge{position:absolute;top:-4px;right:6px;background:#19b56b;border-radius:10px;font-size:12px;min-width:19px;padding:0 4px}
+.float{position:fixed;right:12px;bottom:96px;display:flex;flex-direction:column;gap:10px;z-index:4}
+.float a{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;text-decoration:none;box-shadow:0 3px 10px #0004}
+.box{background:#fff;border-radius:14px;padding:14px;margin:12px;display:flex;flex-direction:column;gap:10px}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
+input,select,textarea{border:1px solid #ccc;border-radius:8px;padding:10px;background:#fff;width:100%}
+input[type=color]{height:48px;padding:4px}
+.row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1;min-width:0}
+.thumb{width:64px;height:64px;flex:none;font-size:28px}
+.qty button{background:#eee;border-radius:8px;width:34px;height:34px}
+.tabs{display:flex;overflow-x:auto;gap:8px;padding:10px 12px}
+.tabs button{white-space:nowrap;background:#fff;border-radius:20px;padding:8px 14px;border:1px solid #ddd}
+.tabs button.on{background:var(--c);color:#fff;border-color:var(--c)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px}
+.stats div{background:#fff;border-radius:12px;padding:14px;text-align:center}.stats b{display:block;font-size:24px;color:var(--c)}
+.muted{color:var(--m);font-size:14px}.center{text-align:center;padding:30px 14px}
+.err-box{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;background:#222;color:#fff;padding:10px 18px;border-radius:20px;z-index:9;display:none;width:max-content;max-width:90%;text-align:center}
+</style>
 </head>
 <body>
-
-  <header>
-    <div class="header-top">
-      <div class="brand" id="storeNameDisplay">TAK BD Laksam</div>
-      <div class="header-actions">
-        <button class="cart-btn" id="cartBtn">
-          🛍️ অর্ডার <span class="cart-count" id="cartCount">0</span>
-        </button>
-      </div>
-    </div>
-    <div class="search-wrap">
-      <input type="text" id="searchInput" class="search-input" placeholder="প্রোডাক্ট খুঁজুন..." />
-    </div>
-  </header>
-
-  <div class="alert-banner" id="alertBanner" role="alert"></div>
-  <div class="announcement" id="announcementDisplay"></div>
-
-  <section class="hero" id="heroSection">
-    <div class="hero-box" id="heroBox">
-      <img id="heroBannerImg" class="hero-banner-img" alt="Banner" style="display:none;" />
-      <div class="hero-overlay" id="heroOverlay">
-        <h1 id="heroTitleDisplay"></h1>
-        <p id="heroSubtitleDisplay"></p>
-      </div>
-    </div>
-  </section>
-
-  <main class="container">
-    <div class="cats" id="categoryTabs"></div>
-    <div class="grid" id="productGrid"><div class="empty">লোড হচ্ছে...</div></div>
-  </main>
-
-  <footer>
-    <div id="footerInfo"></div>
-    <div class="footer-actions">
-      <span id="userInfo"></span>
-      <button class="admin-trigger" id="signOutBtn" style="display:none;">সাইন আউট</button>
-      <button class="admin-trigger" id="adminBtn">🔒 Admin Panel</button>
-    </div>
-  </footer>
-
-  <!-- Cart & Checkout Modal -->
-  <div class="modal-backdrop" id="cartModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h3>অর্ডার করুন</h3>
-        <button class="close-btn" data-close="cartModal">&times;</button>
-      </div>
-      <div id="cartItems"></div>
-      <div style="margin:12px 0; font-weight:800; font-size:1.1rem;" id="cartTotal"></div>
-
-      <form id="checkoutForm">
-        <div class="form-group">
-          <label>আপনার নাম *</label>
-          <input type="text" id="custName" class="form-control" required maxlength="100" placeholder="পূর্ণ নাম লিখুন" />
-        </div>
-        <div class="form-group">
-          <label>মোবাইল নম্বর *</label>
-          <input type="tel" id="custPhone" class="form-control" required pattern="[0-9+ \-]{6,20}" maxlength="20" placeholder="01XXXXXXXXX" />
-        </div>
-        <div class="form-group">
-          <label>ডেলিভারি ঠিকানা *</label>
-          <textarea id="custAddress" class="form-control" rows="2" required maxlength="500" placeholder="গ্রাম/এলাকা, লাকসাম, কুমিল্লা"></textarea>
-        </div>
-        <button type="submit" class="btn btn-wa" id="checkoutBtn">📲 WhatsApp-এ অর্ডার কনফার্ম করুন</button>
-        <div class="hint">অর্ডার কনফার্ম চাপলেই প্রোডাক্ট ও ঠিকানাসহ সরাসরি WhatsApp-এ মেসেজ চলে যাবে।</div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Order Success Modal -->
-  <div class="modal-backdrop" id="successModal">
-    <div class="modal" style="max-width:420px;">
-      <div class="modal-head">
-        <h3>✅ অর্ডার সেভ হয়েছে</h3>
-        <button class="close-btn" data-close="successModal">&times;</button>
-      </div>
-      <div class="success-box">
-        <strong id="successOrderId"></strong>
-        <p>অর্ডারটি দ্রুত কনফার্ম করতে নিচের বাটনে চাপ দিয়ে WhatsApp-এ মেসেজটি পাঠিয়ে দিন।</p>
-        <a id="waLink" class="btn btn-wa" href="#" target="_blank" rel="noopener noreferrer">📲 WhatsApp-এ মেসেজ পাঠান</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Admin Dashboard Modal -->
-  <div class="modal-backdrop" id="adminModal">
-    <div class="modal modal-lg">
-      <div class="modal-head">
-        <h3>অ্যাডমিন প্যানেল</h3>
-        <button class="close-btn" data-close="adminModal">&times;</button>
-      </div>
-
-      <div class="admin-tabs">
-        <button class="tab-btn active" data-tab="productsTab">📦 প্রোডাক্ট</button>
-        <button class="tab-btn" data-tab="ordersTab">🧾 অর্ডারসমূহ</button>
-        <button class="tab-btn" data-tab="themeTab">🎨 থিম ও ডিজাইন</button>
-        <button class="tab-btn" data-tab="settingsTab">⚙️ ওয়েবসাইট ও WhatsApp</button>
-      </div>
-
-      <div id="productsTab" class="tab-panel active">
-        <form id="productForm" style="background:#f9fafb; padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:14px;">
-          <input type="hidden" id="editProductId" />
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div class="form-group">
-              <label>প্রোডাক্টের নাম *</label>
-              <input type="text" id="prodName" class="form-control" required maxlength="150" />
-            </div>
-            <div class="form-group">
-              <label>দাম (৳) *</label>
-              <input type="number" id="prodPrice" class="form-control" required min="1" max="10000000" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>ক্যাটাগরি *</label>
-            <input type="text" id="prodCat" class="form-control" required maxlength="60" placeholder="যেমন: পোশাক, ইলেকট্রনিক্স, কসমেটিকস" />
-          </div>
-          <div class="form-group">
-            <label>সংক্ষিপ্ত বিবরণ</label>
-            <textarea id="prodDesc" class="form-control" rows="2" maxlength="1000"></textarea>
-          </div>
-          <div class="form-group">
-            <label>গ্যালারি থেকে ছবি নির্বাচন করুন</label>
-            <input type="file" id="prodImageInput" class="form-control" accept="image/*" />
-            <img id="prodImgPreview" class="img-preview" alt="Preview" />
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button type="submit" class="btn btn-primary" id="saveProdBtn">প্রোডাক্ট যোগ করুন</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="resetProdBtn">রিসেট</button>
-          </div>
-        </form>
-        <div id="adminProductList"></div>
-      </div>
-
-      <div id="ordersTab" class="tab-panel">
-        <div id="adminOrderList"></div>
-      </div>
-
-      <div id="themeTab" class="tab-panel">
-        <form id="themeForm">
-          <div class="form-group">
-            <label>এক ক্লিকে থিম বেছে নিন (Presets)</label>
-            <div class="preset-grid" id="themePresets"></div>
-          </div>
-
-          <div class="form-group">
-            <label>কাস্টম কালার বেছে নিন</label>
-            <div class="color-grid">
-              <label class="color-field"><input type="color" id="thPrimary" /><span>প্রাইমারি</span></label>
-              <label class="color-field"><input type="color" id="thAccent" /><span>অ্যাকসেন্ট</span></label>
-              <label class="color-field"><input type="color" id="thBg" /><span>ব্যাকগ্রাউন্ড</span></label>
-              <label class="color-field"><input type="color" id="thCard" /><span>কার্ড</span></label>
-              <label class="color-field"><input type="color" id="thText" /><span>লেখা</span></label>
-              <label class="color-field"><input type="color" id="thOrderBtn" /><span>অর্ডার বাটন</span></label>
-            </div>
-          </div>
-
-          <div class="design-grid">
-            <div class="form-group">
-              <label>কার্ডের ডিজাইন (কোণা)</label>
-              <select id="thRadius" class="form-control">
-                <option value="sharp">চারকোণা (Sharp)</option>
-                <option value="rounded">গোলাকার (Rounded)</option>
-                <option value="pill">বেশি গোলাকার (Soft)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>মোবাইলে প্রোডাক্ট কলাম</label>
-              <select id="thGridCols" class="form-control">
-                <option value="2">২ কলাম (পাশাপাশি)</option>
-                <option value="1">১ কলাম (বড় কার্ড)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>ব্যানার স্টাইল</label>
-              <select id="thHeroStyle" class="form-control">
-                <option value="gradient">গ্রেডিয়েন্ট</option>
-                <option value="solid">সলিড কালার</option>
-                <option value="minimal">মিনিমাল বর্ডার</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>ফন্ট স্টাইল</label>
-              <select id="thFont" class="form-control">
-                <option value="modern">মডার্ন (ডিফল্ট)</option>
-                <option value="clean">ক্লিন স্যান্স</option>
-                <option value="classic">ক্ল্যাসিক সেরিফ</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>ব্যানার ছবি (গ্যালারি থেকে নির্বাচন করুন)</label>
-            <input type="file" id="thHeroImgInput" class="form-control" accept="image/*" />
-            <img id="thHeroImgPreview" class="banner-preview" alt="Banner Preview" />
-            <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-danger btn-sm" id="removeHeroImgBtn" style="display:none;">🗑️ ব্যানার ছবি মুছুন</button>
-              <span class="hint" style="margin:0;">শুধু ছবি দেখাতে চাইলে সেটিংস ট্যাবে ব্যানার হেডলাইন ও সাবটাইটেল ফাঁকা রাখুন।</span>
-            </div>
-          </div>
-
-          <div class="form-group" style="display:flex; align-items:center; gap:8px;">
-            <input type="checkbox" id="thShowHero" style="width:18px; height:18px; cursor:pointer;" />
-            <label for="thShowHero" style="margin:0; cursor:pointer;">উপরের হিরো ব্যানার দেখান</label>
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="submit" class="btn btn-primary" id="saveThemeBtn" style="flex:1;">🎨 থিম ও ডিজাইন সেভ করুন</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="resetThemeBtn">ডিফল্ট থিম</button>
-          </div>
-          <div class="hint">কালার বা ডিজাইন বদলালে সাথে সাথে প্রিভিউ দেখাবে; সবার জন্য চালু করতে "সেভ করুন" চাপুন।</div>
-        </form>
-      </div>
-
-      <div id="settingsTab" class="tab-panel">
-        <form id="settingsForm">
-          <div class="form-group">
-            <label>ওয়েবসাইটের নাম</label>
-            <input type="text" id="setStoreName" class="form-control" required maxlength="100" />
-          </div>
-          <div class="form-group">
-            <label>ব্যানার হেডলাইন</label>
-            <input type="text" id="setHeroTitle" class="form-control" maxlength="200" />
-          </div>
-          <div class="form-group">
-            <label>ব্যানার সাবটাইটেল</label>
-            <input type="text" id="setHeroSubtitle" class="form-control" maxlength="400" />
-          </div>
-          <div class="form-group">
-            <label>উপরের ঘোষণা (Announcement)</label>
-            <input type="text" id="setAnnouncement" class="form-control" maxlength="300" />
-          </div>
-          <div class="form-group">
-            <label>আপনার WhatsApp নম্বর</label>
-            <input type="text" id="setPhone" class="form-control" required pattern="[0-9+ \-]{6,20}" maxlength="20" />
-          </div>
-          <button type="submit" class="btn btn-primary">সেটিংস সেভ করুন</button>
-        </form>
-        <hr style="margin:16px 0; border:none; border-top:1px solid var(--border);" />
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" id="exportBtn">💾 ব্যাকআপ ডাউনলোড (JSON)</button>
-          <button class="btn btn-secondary btn-sm" id="seedBtn">➕ ডেমো প্রোডাক্ট যোগ করুন</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="./app.js"></script>
+<div class="wrap" id="app"><p class="center">লোড হচ্ছে…</p></div>
+<div class="float" id="float"></div>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

@@ -1,96 +1,43 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
-} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc,
-  serverTimestamp, query, where,
-} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+  getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// Firebase Auth pre-authorizes "localhost", not "127.0.0.1".
 const standaloneUrl = new URL(window.location.href);
-if (standaloneUrl.hostname === '127.0.0.1') {
-  standaloneUrl.hostname = 'localhost';
+if (standaloneUrl.hostname === "127.0.0.1") {
+  standaloneUrl.hostname = "localhost";
   window.location.replace(standaloneUrl.toString());
 }
 
-const ADMIN_EMAIL = 'rkha04213@gmail.com';
+const ADMIN_EMAIL = "rkha04213@gmail.com";
+const SHOP_WHATSAPP = "01745885098";
 
-const firebaseConfig = await (await fetch('./firebase-applet-config.json')).json();
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const firebaseConfig = await (await fetch("./firebase-applet-config.json")).json();
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const fsDb = getFirestore(fbApp, firebaseConfig.firestoreDatabaseId);
 
-const DEFAULT_THEME = {
-  primaryColor: '#0f766e',
-  accentColor: '#f59e0b',
-  bgColor: '#f3f4f6',
-  cardColor: '#ffffff',
-  textColor: '#111827',
-  orderBtnColor: '#16a34a',
-  cardRadius: 'rounded',
-  gridCols: '2',
-  heroStyle: 'gradient',
-  fontStyle: 'modern',
-  showHero: true,
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeImg = (v) => (/^(https:\/\/|data:image\/)/.test(String(v || "")) ? String(v) : "");
+const tk = (n) => "৳" + Number(n || 0).toLocaleString("en-IN");
+const mem = {};
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem("lsb_" + k); return v ? JSON.parse(v) : (mem[k] ?? d); } catch { return mem[k] ?? d; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem("lsb_" + k, JSON.stringify(v)); } catch {} },
 };
 
-const THEME_PRESETS = [
-  { name: 'টিল ক্ল্যাসিক', theme: { ...DEFAULT_THEME } },
-  { name: 'রয়্যাল ব্লু', theme: { ...DEFAULT_THEME, primaryColor: '#1d4ed8', accentColor: '#f59e0b', bgColor: '#eff6ff', cardColor: '#ffffff', textColor: '#0f172a', orderBtnColor: '#16a34a' } },
-  { name: 'ক্রিমসন লাল', theme: { ...DEFAULT_THEME, primaryColor: '#be123c', accentColor: '#fbbf24', bgColor: '#fff1f2', cardColor: '#ffffff', textColor: '#1f2937', orderBtnColor: '#15803d' } },
-  { name: 'এমারেল্ড গ্রিন', theme: { ...DEFAULT_THEME, primaryColor: '#047857', accentColor: '#eab308', bgColor: '#ecfdf5', cardColor: '#ffffff', textColor: '#064e3b', orderBtnColor: '#059669' } },
-  { name: 'লাক্সারি ডার্ক', theme: { ...DEFAULT_THEME, primaryColor: '#d97706', accentColor: '#f59e0b', bgColor: '#111827', cardColor: '#1f2937', textColor: '#f9fafb', orderBtnColor: '#16a34a', heroStyle: 'solid' } },
-  { name: 'পার্পল মডার্ন', theme: { ...DEFAULT_THEME, primaryColor: '#6d28d9', accentColor: '#ec4899', bgColor: '#f5f3ff', cardColor: '#ffffff', textColor: '#1e1b4b', orderBtnColor: '#16a34a', cardRadius: 'pill' } },
-];
-
-const DEFAULT_SETTINGS = {
-  storeName: 'TAK BD Laksam',
-  heroTitle: 'লাকসামের বিশ্বস্ত অনলাইন শপ',
-  heroSubtitle: 'ঘরে বসে অর্ডার করুন, ক্যাশ অন ডেলিভারিতে পণ্য হাতে পেয়ে টাকা পরিশোধ করুন।',
-  announcement: '🔥 লাকসাম ও আশেপাশে দ্রুত হোম ডেলিভারি! অর্ডার করতে প্রোডাক্টে চাপ দিন।',
-  phone: '01745885098',
-  heroImage: '',
-  theme: { ...DEFAULT_THEME },
-};
-
-const DEMO_PRODUCTS = [
-  { name: 'প্রিমিয়াম কটন পাঞ্জাবি', price: 1250, category: 'পোশাক', desc: 'আরামদায়ক সুতি কাপড়, আধুনিক ডিজাইন।', image: 'https://placehold.co/400x400/0f766e/ffffff?text=Panjabi' },
-  { name: 'ওয়্যারলেস ইয়ারবাডস', price: 890, category: 'ইলেকট্রনিক্স', desc: 'ক্লিয়ার সাউন্ড ও দীর্ঘস্থায়ী ব্যাটারি ব্যাকআপ।', image: 'https://placehold.co/400x400/1e293b/ffffff?text=Earbuds' },
-  { name: 'স্মার্ট ওয়াচ (Waterproof)', price: 1450, category: 'ইলেকট্রনিক্স', desc: 'কল ও মেসেজ নোটিফিকেশন, ফিটনেস ট্র্যাকার।', image: 'https://placehold.co/400x400/b45309/ffffff?text=Smart+Watch' },
-];
-
-const PLACEHOLDER_IMG = 'https://placehold.co/400x400/0f766e/ffffff?text=Product';
-const ORDER_STATUSES = ['Pending', 'Confirmed', 'Delivered', 'Cancelled'];
-
-let settings = { ...DEFAULT_SETTINGS, theme: { ...DEFAULT_THEME } };
-let products = [];
-let orders = [];
-let cart = [];
-let selectedCategory = 'সব';
-let currentUploadedImage = '';
-let currentHeroImage = '';
-let unsubOrders = null;
-
-const $ = (id) => document.getElementById(id);
-
-/* ---------- Helpers ---------- */
-function esc(v) {
-  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(m) {
+  const t = $("#toast");
+  t.textContent = m;
+  t.style.display = "block";
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => { t.style.display = "none"; }, 3500);
 }
-function safeImg(src) {
-  const s = String(src || '');
-  return /^(https:\/\/|data:image\/)/.test(s) ? s : PLACEHOLDER_IMG;
-}
-function isAdminUser(user) {
-  return !!user && user.email === ADMIN_EMAIL && user.emailVerified === true;
-}
-function showBanner(html) {
-  const el = $('alertBanner');
-  el.innerHTML = html;
-  el.classList.add('show');
-}
-function hideBanner() { $('alertBanner').classList.remove('show'); }
 
 function handleFirestoreError(error, operationType, path) {
   const u = auth.currentUser;
@@ -99,757 +46,620 @@ function handleFirestoreError(error, operationType, path) {
     operationType,
     path,
     authInfo: {
-      userId: u?.uid, email: u?.email, emailVerified: u?.emailVerified, isAnonymous: u?.isAnonymous,
-      tenantId: u?.tenantId,
+      userId: u?.uid, email: u?.email, emailVerified: u?.emailVerified,
+      isAnonymous: u?.isAnonymous, tenantId: u?.tenantId,
       providerInfo: u?.providerData?.map((p) => ({ providerId: p.providerId, email: p.email })) || [],
     },
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  console.error("Firestore Error:", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
-function reportError(err, fallbackMsg) {
-  console.error(err);
-  let msg = fallbackMsg;
-  try { const info = JSON.parse(err.message); if (info?.error) msg += `\n(${info.error})`; } catch (_) { /* not JSON */ }
-  alert(msg);
-}
-
-/* ---------- Sign-in ---------- */
-const POPUP_FALLBACK_CODES = ['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/unauthorized-domain'];
-
-function showOpenInBrowser() {
-  showBanner(`সাইন ইন উইন্ডো খোলা যায়নি। <a href="${esc(standaloneUrl.toString())}" target="_blank" rel="noopener noreferrer">Open in Browser to Sign In</a>`);
-}
-
-async function ensureSignedIn() {
-  if (auth.currentUser) return auth.currentUser;
-  if (window.self !== window.top) { showOpenInBrowser(); return null; }
-  try {
-    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-    hideBanner();
-    return cred.user;
-  } catch (err) {
-    if (POPUP_FALLBACK_CODES.includes(err?.code)) showOpenInBrowser();
-    else alert('সাইন ইন করা যায়নি। আবার চেষ্টা করুন।');
-    console.error(err);
-    return null;
-  }
-}
-
-/* ---------- Public data (catalog + settings) ---------- */
-onSnapshot(doc(db, 'settings', 'store'), (snap) => {
-  const raw = snap.exists() ? snap.data() : {};
-  settings = {
-    ...DEFAULT_SETTINGS,
-    ...raw,
-    theme: { ...DEFAULT_THEME, ...(raw.theme && typeof raw.theme === 'object' ? raw.theme : {}) },
-  };
-  renderSettings();
-}, (err) => { try { handleFirestoreError(err, 'get', 'settings/store'); } catch (e) { console.error(e); } });
-
-onSnapshot(collection(db, 'products'), (snap) => {
-  products = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  products.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-  renderCategories();
-  renderProducts();
-  renderAdminProducts();
-}, (err) => {
-  $('productGrid').innerHTML = '<div class="empty">প্রোডাক্ট লোড করা যায়নি। পেজটি রিলোড করুন।</div>';
-  try { handleFirestoreError(err, 'list', 'products'); } catch (e) { console.error(e); }
-});
-
-/* ---------- Auth state ---------- */
-onAuthStateChanged(auth, (user) => {
-  unsubOrders?.();
-  unsubOrders = null;
-  orders = [];
-  $('userInfo').textContent = user ? `👤 ${user.displayName || user.email}` : '';
-  $('signOutBtn').style.display = user ? 'inline-block' : 'none';
-  if (user && !$('custName').value && user.displayName) $('custName').value = user.displayName;
-
-  if (isAdminUser(user)) {
-    unsubOrders = onSnapshot(collection(db, 'orders'), (snap) => {
-      orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      orders.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-      renderAdminOrders();
-    }, (err) => { try { handleFirestoreError(err, 'list', 'orders'); } catch (e) { console.error(e); } });
-  }
-  renderAdminOrders();
-});
-
-/* ---------- Theme & Storefront rendering ---------- */
-const RADIUS_MAP = { sharp: '4px', rounded: '12px', pill: '20px' };
-const FONT_MAP = {
-  modern: "'Segoe UI', system-ui, -apple-system, sans-serif",
-  clean: "'Inter', 'Roboto', Arial, sans-serif",
-  classic: "Georgia, 'Times New Roman', serif",
+const DEFAULTS = {
+  name: "Laksam TAK",
+  tagline: "লাকসামের সবকিছু, এখন অনলাইনে!",
+  color: "#f26b1d",
+  logo: "",
+  header: "",
+  banners: [],
+  notice: "",
+  phone: SHOP_WHATSAPP,
+  whatsapp: SHOP_WHATSAPP,
+  messenger: "",
+  delivery: 40,
+  bkash: "",
+  nagad: "",
 };
 
-function applyTheme(t = DEFAULT_THEME) {
-  const th = { ...DEFAULT_THEME, ...t };
-  const root = document.documentElement.style;
-  root.setProperty('--primary', th.primaryColor);
-  root.setProperty('--primary-dark', th.primaryColor);
-  root.setProperty('--accent', th.accentColor);
-  root.setProperty('--bg', th.bgColor);
-  root.setProperty('--card', th.cardColor);
-  root.setProperty('--text', th.textColor);
-  root.setProperty('--wa', th.orderBtnColor);
-  root.setProperty('--card-radius', RADIUS_MAP[th.cardRadius] || '12px');
-  root.setProperty('--font-family', FONT_MAP[th.fontStyle] || FONT_MAP.modern);
+const STATUS = ["নতুন", "গ্রহণ করা হয়েছে", "ডেলিভারিতে", "ডেলিভারি সম্পন্ন", "বাতিল"];
+const POPUP_FALLBACK_CODES = ["auth/popup-blocked", "auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/unauthorized-domain"];
 
-  const heroSec = $('heroSection');
-  const heroBox = $('heroBox');
-  if (heroSec) heroSec.style.display = th.showHero === false ? 'none' : '';
-  if (heroBox) {
-    heroBox.classList.remove('hero-solid', 'hero-minimal');
-    if (th.heroStyle === 'solid') heroBox.classList.add('hero-solid');
-    else if (th.heroStyle === 'minimal') heroBox.classList.add('hero-minimal');
-  }
-  const grid = $('productGrid');
-  if (grid) grid.classList.toggle('cols-1', th.gridCols === '1');
+let S = { ...DEFAULTS };
+let cats = [];
+let prods = [];
+let orders = [];
+let cart = ls.get("cart", {});
+let favs = ls.get("favs", []);
+let view = "home";
+let arg = null;
+let queryText = "";
+let isAdmin = false;
+let authMsg = "";
+let tab = "dash";
+let editing = null;
+let waLink = "";
+
+const isAdminUser = (u) => !!u && u.email === ADMIN_EMAIL && u.emailVerified === true;
+
+const waNum = () => String(S.whatsapp || SHOP_WHATSAPP)
+  .replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d))
+  .replace(/\D/g, "")
+  .replace(/^0/, "880");
+
+function waOrder(no, d, items) {
+  const fee = Number(S.delivery || 0);
+  const total = items.reduce((a, i) => a + Number(i.p.price) * i.qty, 0) + fee;
+  const pay = { cod: "ক্যাশ অন ডেলিভারি", bkash: "bKash", nagad: "Nagad" }[d.payment] || d.payment;
+  const text = [
+    `🛒 *নতুন অর্ডার* — ${S.name}`,
+    `অর্ডার নং: #${no}`,
+    "",
+    `👤 নাম: ${d.name}`,
+    `📞 মোবাইল: ${d.phone}`,
+    `📍 ঠিকানা: ${d.address}`,
+    "",
+    "📦 *অর্ডারকৃত পণ্য:*",
+    ...items.map((i) => {
+      let line = `• ${i.p.name} × ${i.qty} = ${tk(Number(i.p.price) * i.qty)}`;
+      if (i.p.image && String(i.p.image).startsWith("https://")) line += `\n  ছবি: ${i.p.image}`;
+      return line;
+    }),
+    "",
+    `ডেলিভারি চার্জ: ${tk(fee)}`,
+    `💰 *মোট বিল: ${tk(total)}*`,
+    `পেমেন্ট: ${pay}`,
+    ...(d.trx ? [`TrxID: ${d.trx}`] : []),
+  ].join("\n");
+  return waNum() ? `https://wa.me/${waNum()}?text=${encodeURIComponent(text)}` : "";
 }
 
-function applyHeroImage(imgSrc) {
-  const heroBox = $('heroBox');
-  const heroImg = $('heroBannerImg');
-  const overlay = $('heroOverlay');
-  const valid = typeof imgSrc === 'string' && /^(https:\/\/|data:image\/)/.test(imgSrc);
-  if (heroImg && heroBox) {
-    if (valid) {
-      heroImg.src = imgSrc;
-      heroImg.style.display = 'block';
-      heroBox.classList.add('has-image');
-    } else {
-      heroImg.removeAttribute('src');
-      heroImg.style.display = 'none';
-      heroBox.classList.remove('has-image');
+/* ---------- Firestore Data Layer ---------- */
+const db = {
+  async load() {
+    try {
+      const [sSnap, cSnap, pSnap] = await Promise.all([
+        getDoc(doc(fsDb, "lt_settings", "main")),
+        getDocs(collection(fsDb, "lt_categories")),
+        getDocs(collection(fsDb, "lt_products")),
+      ]);
+      const rawS = sSnap.exists() ? sSnap.data() : {};
+      S = { ...DEFAULTS, ...rawS, banners: Array.isArray(rawS.banners) ? rawS.banners : [] };
+      cats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+      prods = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    } catch (err) {
+      handleFirestoreError(err, "list", "lt_settings/lt_categories/lt_products");
     }
-  }
-  if (overlay) {
-    const hasText = Boolean((settings.heroTitle || '').trim() || (settings.heroSubtitle || '').trim());
-    overlay.classList.toggle('empty-text', !hasText);
-  }
-}
 
-function renderSettings() {
-  document.title = settings.storeName;
-  $('storeNameDisplay').textContent = settings.storeName;
-  $('heroTitleDisplay').textContent = settings.heroTitle;
-  $('heroSubtitleDisplay').textContent = settings.heroSubtitle;
-  $('announcementDisplay').textContent = settings.announcement;
-  $('footerInfo').textContent = `© ${new Date().getFullYear()} ${settings.storeName} | WhatsApp: ${settings.phone}`;
-  applyTheme(settings.theme);
-  applyHeroImage(settings.heroImage || '');
-}
+    if (isAdmin) {
+      try {
+        const oSnap = await getDocs(collection(fsDb, "lt_orders"));
+        orders = oSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      } catch (err) {
+        orders = [];
+        try { handleFirestoreError(err, "list", "lt_orders"); } catch (_) {}
+      }
+    } else {
+      orders = [];
+    }
+  },
 
-function renderCategories() {
-  const cats = ['সব', ...new Set(products.map((p) => p.category))];
-  if (!cats.includes(selectedCategory)) selectedCategory = 'সব';
-  $('categoryTabs').innerHTML = cats.map((c) =>
-    `<button class="cat-btn ${selectedCategory === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`
-  ).join('');
-}
+  async save(colName, row) {
+    const { id, ...rest } = row;
+    try {
+      if (id) {
+        if (colName === "lt_products") {
+          await updateDoc(doc(fsDb, colName, id), { ...rest, updatedAt: serverTimestamp() });
+        } else {
+          await updateDoc(doc(fsDb, colName, id), rest);
+        }
+      } else {
+        const payload = colName === "lt_products"
+          ? { ...rest, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }
+          : { ...rest, createdAt: serverTimestamp() };
+        await addDoc(collection(fsDb, colName), payload);
+      }
+    } catch (err) {
+      handleFirestoreError(err, id ? "update" : "create", id ? `${colName}/${id}` : colName);
+    }
+  },
 
-function renderProducts() {
-  const q = $('searchInput').value.trim().toLowerCase();
-  const filtered = products.filter((p) => {
-    const matchCat = selectedCategory === 'সব' || p.category === selectedCategory;
-    const matchQ = (p.name || '').toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q);
-    return matchCat && matchQ;
-  });
-  const grid = $('productGrid');
-  if (!filtered.length) {
-    grid.innerHTML = '<div class="empty">কোনো প্রোডাক্ট পাওয়া যায়নি।</div>';
-    return;
-  }
-  grid.innerHTML = filtered.map((p) => `
-    <div class="card">
-      <div class="card-img-wrap">
-        <img class="card-img" src="${esc(safeImg(p.image))}" alt="${esc(p.name)}" loading="lazy" />
-        <span class="badge">${esc(p.category)}</span>
-      </div>
-      <div class="card-body">
-        <div class="card-title">${esc(p.name)}</div>
-        <div class="card-desc">${esc(p.desc)}</div>
-        <div class="card-price">৳${esc(p.price)}</div>
-        <button class="btn btn-wa" data-order="${esc(p.id)}">📲 অর্ডার করুন</button>
-      </div>
-    </div>
-  `).join('');
-}
+  async remove(colName, id) {
+    try {
+      await deleteDoc(doc(fsDb, colName, id));
+    } catch (err) {
+      handleFirestoreError(err, "delete", `${colName}/${id}`);
+    }
+  },
 
-/* ---------- Order / Cart ---------- */
-function orderNow(id) {
-  const prod = products.find((p) => p.id === id);
-  if (!prod) return;
-  const existing = cart.find((i) => i.id === id);
-  if (!existing) {
-    cart.push({ id: prod.id, name: prod.name, price: Number(prod.price), qty: 1, image: prod.image || '' });
-  }
-  updateCartBadge();
-  openCart();
-}
+  async settings(data) {
+    const payload = {
+      name: String(data.name || DEFAULTS.name).slice(0, 100),
+      tagline: String(data.tagline || "").slice(0, 200),
+      color: /^#[0-9a-f]{6}$/i.test(data.color || "") ? data.color : DEFAULTS.color,
+      logo: safeImg(data.logo),
+      header: safeImg(data.header),
+      banners: (Array.isArray(data.banners) ? data.banners : []).map(safeImg).filter(Boolean).slice(0, 4),
+      notice: String(data.notice || "").slice(0, 300),
+      phone: String(data.phone || "").slice(0, 20),
+      whatsapp: String(data.whatsapp || "").slice(0, 20),
+      messenger: String(data.messenger || "").slice(0, 80),
+      delivery: Math.max(0, Math.min(100000, Number(data.delivery || 0))),
+      bkash: String(data.bkash || "").slice(0, 20),
+      nagad: String(data.nagad || "").slice(0, 20),
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      await setDoc(doc(fsDb, "lt_settings", "main"), payload);
+    } catch (err) {
+      handleFirestoreError(err, "write", "lt_settings/main");
+    }
+  },
 
-function updateCartBadge() {
-  $('cartCount').textContent = cart.reduce((sum, i) => sum + i.qty, 0);
-}
-
-function openCart() {
-  const itemsEl = $('cartItems');
-  if (!cart.length) {
-    itemsEl.innerHTML = '<div class="empty">কোনো প্রোডাক্ট নির্বাচন করা হয়নি।</div>';
-    $('cartTotal').textContent = '';
-    $('checkoutForm').style.display = 'none';
-  } else {
-    $('checkoutForm').style.display = 'block';
-    let total = 0;
-    itemsEl.innerHTML = cart.map((item, idx) => {
-      const line = item.price * item.qty;
-      total += line;
-      return `
-        <div class="cart-item">
-          <div>
-            <strong>${esc(item.name)}</strong><br/>
-            <small>৳${item.price} × ${item.qty} = ৳${line}</small>
-          </div>
-          <div class="qty-ctrl">
-            <button type="button" class="qty-btn" data-dec="${idx}">−</button>
-            <span>${item.qty}</span>
-            <button type="button" class="qty-btn" data-inc="${idx}">+</button>
-            <button type="button" class="btn btn-danger btn-sm" data-remove="${idx}">মুছুন</button>
-          </div>
-        </div>`;
-    }).join('');
-    $('cartTotal').textContent = `মোট বিল: ৳${total}`;
-  }
-  openModal('cartModal');
-}
-
-function formatWaNumber(num) {
-  let clean = (num || '').replace(/\D/g, '');
-  if (clean.startsWith('01')) clean = '88' + clean;
-  return clean;
-}
-
-async function submitOrder(e) {
-  e.preventDefault();
-  if (!cart.length) return;
-  const btn = $('checkoutBtn');
-  btn.disabled = true;
-  try {
-    const name = $('custName').value.trim();
-    const phone = $('custPhone').value.trim();
-    const address = $('custAddress').value.trim();
-    const items = cart.slice(0, 50).map(({ id, name, price, qty }) => ({ id, name, price, qty }));
-    const total = items.reduce((s, i) => s + i.price * i.qty, 0);
-
-    let orderId = 'ORD-' + Date.now().toString().slice(-6);
+  async order(o, chosen) {
+    const items = chosen.slice(0, 50).map((i) => ({
+      name: String(i.p.name).slice(0, 150),
+      price: Number(i.p.price),
+      qty: Number(i.qty),
+    }));
+    const total = items.reduce((a, i) => a + i.price * i.qty, 0) + Number(S.delivery || 0);
+    let no = String(Date.now()).slice(-6);
     if (auth.currentUser) {
       try {
-        const ref = await addDoc(collection(db, 'orders'), {
+        const ref = await addDoc(collection(fsDb, "lt_orders"), {
           ownerId: auth.currentUser.uid,
-          customerName: name,
-          phone,
-          address,
+          no,
+          name: String(o.name).slice(0, 100),
+          phone: String(o.phone).slice(0, 20),
+          address: String(o.address).slice(0, 400),
+          payment: ["cod", "bkash", "nagad"].includes(o.payment) ? o.payment : "cod",
+          trx: String(o.trx || "").slice(0, 50),
           items,
           total,
-          status: 'Pending',
+          status: STATUS[0],
           createdAt: serverTimestamp(),
         });
-        orderId = 'ORD-' + ref.id.slice(0, 6).toUpperCase();
+        no = ref.id.slice(0, 6).toUpperCase();
       } catch (err) {
-        try { handleFirestoreError(err, 'create', 'orders'); } catch (_) { /* continue to WhatsApp */ }
+        try { handleFirestoreError(err, "create", "lt_orders"); } catch (_) {}
       }
     }
+    return no;
+  },
 
-    const itemsText = cart.map((it, i) => {
-      let line = `${i + 1}. ${it.name} — ৳${it.price} × ${it.qty} = ৳${it.price * it.qty}`;
-      if (it.image && it.image.startsWith('http')) line += `\n   ছবি: ${it.image}`;
-      return line;
-    }).join('\n');
+  async seedDemo() {
+    const C = [
+      ["মুদি বাজার", "🛒"], ["শাক-সবজি", "🥬"], ["ফল", "🍎"],
+      ["মাছ-মাংস", "🐟"], ["ইলেকট্রনিক্স", "📱"], ["পোশাক", "👕"],
+    ];
+    const createdCats = [];
+    for (const [name, icon] of C) {
+      const ref = await addDoc(collection(fsDb, "lt_categories"), { name, icon, image: "", createdAt: serverTimestamp() });
+      createdCats.push(ref.id);
+    }
+    const P = [
+      ["মিনিকেট চাল ৫ কেজি", 0, 390, 420],
+      ["সয়াবিন তেল ১ লিটার", 0, 180, 190],
+      ["টাটকা আলু ১ কেজি", 1, 30, 0],
+      ["দেশি ডিম ১২টি", 3, 180, 200],
+    ];
+    for (const [name, ci, price, old_price] of P) {
+      await addDoc(collection(fsDb, "lt_products"), {
+        name,
+        category_id: createdCats[ci] || "",
+        price,
+        old_price,
+        description: "নমুনা পণ্য — অ্যাডমিন থেকে বদলান বা মুছুন",
+        image: "",
+        in_stock: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  },
+};
 
-    const waMessage =
-`🛍️ *নতুন অর্ডার - ${settings.storeName}*
-🆔 অর্ডার নং: #${orderId}
-
-👤 *কাস্টমারের নাম:* ${name}
-📞 *মোবাইল:* ${phone}
-📍 *ঠিকানা:* ${address}
-
-📦 *অর্ডারকৃত পণ্য:*
-${itemsText}
-
-💰 *মোট বিল:* ৳${total} (ক্যাশ অন ডেলিভারি)`;
-
-    const waUrl = `https://wa.me/${formatWaNumber(settings.phone)}?text=${encodeURIComponent(waMessage)}`;
-    $('waLink').href = waUrl;
-    $('successOrderId').textContent = `অর্ডার নং: #${orderId}`;
-
-    cart = [];
-    updateCartBadge();
-    $('checkoutForm').reset();
-    closeModal('cartModal');
-    openModal('successModal');
-    window.location.href = waUrl;
-  } catch (err) {
-    reportError(err, 'অর্ডার পাঠানো যায়নি। আবার চেষ্টা করুন।');
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/* ---------- Admin ---------- */
-async function openAdmin() {
-  const user = await ensureSignedIn();
-  if (!user) return;
-  if (!isAdminUser(user)) {
-    alert('এই Google অ্যাকাউন্টটি অ্যাডমিন নয়।');
-    return;
-  }
-  renderAdminProducts();
-  renderAdminOrders();
-  fillSettingsForm();
-  renderThemePresets();
-  fillThemeForm();
-  openModal('adminModal');
-}
-
-function switchTab(tabId, btn) {
-  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-  $(tabId).classList.add('active');
-  btn.classList.add('active');
-}
-
-function handleImageUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (evt) => {
+/* ---------- Image compression (stays within Firestore limits) ---------- */
+function shrink(file, max = 900, maxBytes = 180000) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const maxSize = 600;
-      let w = img.width, h = img.height;
-      if (w > h && w > maxSize) { h *= maxSize / w; w = maxSize; }
-      else if (h > maxSize) { w *= maxSize / h; h = maxSize; }
-      canvas.width = w;
-      canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      let quality = 0.8;
-      let data = canvas.toDataURL('image/jpeg', quality);
-      while (data.length > 450000 && quality > 0.3) {
-        quality -= 0.1;
-        data = canvas.toDataURL('image/jpeg', quality);
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let q = 0.8;
+      let out = c.toDataURL("image/jpeg", q);
+      while (out.length > maxBytes && q > 0.25) {
+        q -= 0.1;
+        out = c.toDataURL("image/jpeg", q);
       }
-      currentUploadedImage = data;
-      const preview = $('prodImgPreview');
-      preview.src = currentUploadedImage;
-      preview.style.display = 'block';
+      res(out);
     };
-    img.src = evt.target.result;
-  };
-  reader.readAsDataURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("এই ছবিটি খোলা যাচ্ছে না, অন্য ছবি দিন")); };
+    img.src = url;
+  });
 }
 
-async function saveProduct(e) {
-  e.preventDefault();
-  const id = $('editProductId').value;
-  const data = {
-    name: $('prodName').value.trim(),
-    price: Number($('prodPrice').value),
-    category: $('prodCat').value.trim(),
-    desc: $('prodDesc').value.trim(),
-    updatedAt: serverTimestamp(),
-  };
-  const btn = $('saveProdBtn');
-  btn.disabled = true;
-  try {
-    if (id) {
-      const existing = products.find((p) => p.id === id);
-      data.image = currentUploadedImage || existing?.image || PLACEHOLDER_IMG;
-      try { await updateDoc(doc(db, 'products', id), data); }
-      catch (err) { handleFirestoreError(err, 'update', `products/${id}`); }
-    } else {
-      data.image = currentUploadedImage || PLACEHOLDER_IMG;
-      data.createdAt = serverTimestamp();
-      try { await addDoc(collection(db, 'products'), data); }
-      catch (err) { handleFirestoreError(err, 'create', 'products'); }
-    }
-    resetProductForm();
-    alert('প্রোডাক্ট সেভ হয়েছে!');
-  } catch (err) {
-    reportError(err, 'প্রোডাক্ট সেভ করা যায়নি।');
-  } finally {
-    btn.disabled = false;
-  }
+const picker = (name, current, label) => `<label>${label}<input type="file" accept="image/*" name="${name}"></label>
+  ${safeImg(current) ? `<img src="${esc(safeImg(current))}" style="max-height:110px;border-radius:8px;align-self:flex-start">` : ""}`;
+
+async function fileFrom(form, name, max, maxBytes) {
+  const f = form.elements[name]?.files[0];
+  return f ? shrink(f, max, maxBytes) : null;
 }
 
-function editProduct(id) {
-  const p = products.find((x) => x.id === id);
-  if (!p) return;
-  $('editProductId').value = p.id;
-  $('prodName').value = p.name;
-  $('prodPrice').value = p.price;
-  $('prodCat').value = p.category;
-  $('prodDesc').value = p.desc || '';
-  currentUploadedImage = '';
-  const preview = $('prodImgPreview');
-  preview.src = safeImg(p.image);
-  preview.style.display = 'block';
-  $('saveProdBtn').textContent = 'আপডেট করুন';
-  $('productForm').scrollIntoView({ behavior: 'smooth' });
+/* ---------- Storefront views ---------- */
+const pic = (img, icon = "📦", cls = "") => (safeImg(img)
+  ? `<img class="pic ${cls}" src="${esc(safeImg(img))}" alt="" loading="lazy">`
+  : `<div class="pic ${cls}">${esc(icon)}</div>`);
+
+const catIcon = (id) => cats.find((c) => c.id === id)?.icon || "📦";
+
+const card = (p) => `<div class="card">
+  <div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer">${pic(p.image, catIcon(p.category_id))}</div>
+  ${p.old_price > p.price ? `<span class="off">${tk(p.old_price - p.price)} ছাড়!</span>` : ""}
+  <button class="heart" data-a="fav" data-id="${esc(p.id)}" aria-label="পছন্দ">${favs.includes(p.id) ? "♥" : "♡"}</button>
+  <div style="flex:1">${esc(p.name)}</div>
+  <div class="price"><b>${tk(p.price)}</b>${p.old_price > p.price ? `<s>${tk(p.old_price)}</s>` : ""}</div>
+  ${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
+  ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}
+</div>`;
+
+const grid = (list, empty = "কোনো পণ্য পাওয়া যায়নি") => (list.length
+  ? `<div class="grid">${list.map(card).join("")}</div>`
+  : `<p class="center muted">${empty}</p>`);
+
+function header() {
+  const h = new Date().getHours();
+  const g = h < 5 ? "শুভ রাত্রি" : h < 12 ? "শুভ সকাল" : h < 15 ? "শুভ দুপুর" : h < 18 ? "শুভ বিকাল" : h < 20 ? "শুভ সন্ধ্যা" : "শুভ রাত্রি";
+  return `<header style="${safeImg(S.header) ? `background-image:url('${esc(safeImg(S.header))}')` : ""}">
+    <div class="brand" data-a="go" data-v="home">${safeImg(S.logo) ? `<img src="${esc(safeImg(S.logo))}" alt="">` : "🛍️"}<span>${esc(S.name)}</span></div>
+    <h2>${g}! ${esc(S.tagline)}</h2>
+    <form class="search" id="search"><input name="q" placeholder="পণ্য খুঁজুন…" value="${esc(queryText)}"><button aria-label="খুঁজুন">🔍</button></form></header>
+    ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ""}`;
 }
 
-async function deleteProduct(id) {
-  if (!confirm('এই প্রোডাক্টটি মুছে ফেলতে চান?')) return;
-  try {
-    try { await deleteDoc(doc(db, 'products', id)); }
-    catch (err) { handleFirestoreError(err, 'delete', `products/${id}`); }
-  } catch (err) {
-    reportError(err, 'প্রোডাক্ট মুছে ফেলা যায়নি।');
-  }
-}
+const cartItems = () => Object.entries(cart)
+  .map(([id, qty]) => ({ p: prods.find((x) => x.id === id), qty }))
+  .filter((i) => i.p && i.p.in_stock);
 
-function resetProductForm() {
-  $('productForm').reset();
-  $('editProductId').value = '';
-  currentUploadedImage = '';
-  $('prodImgPreview').style.display = 'none';
-  $('saveProdBtn').textContent = 'প্রোডাক্ট যোগ করুন';
-}
+const pages = {
+  home: () => `<div class="banner">${S.banners.length
+    ? S.banners.map((b) => `<img src="${esc(safeImg(b))}" alt="অফার">`).join("")
+    : `<div class="hero"><h1>ঘরে বসে বাজার করুন</h1><p>অর্ডার করুন, পৌঁছে দেওয়ার দায়িত্ব আমাদের</p></div>`}</div>
+    <div class="title">সব ক্যাটাগরি</div>
+    <div class="cats">${cats.map((c) => `<div class="cat" data-a="cat" data-id="${esc(c.id)}">${pic(c.image, c.icon || "📦")}<span>${esc(c.name)}</span></div>`).join("") || `<p class="muted" style="grid-column:1/-1;text-align:center">শীঘ্রই ক্যাটাগরি আসছে</p>`}</div>
+    <h3 class="sec">জনপ্রিয় পণ্য</h3>${grid(prods.slice(0, 20), "শীঘ্রই পণ্য আসছে")}`,
 
-function renderAdminProducts() {
-  const el = $('adminProductList');
-  if (!products.length) {
-    el.innerHTML = '<div class="empty">কোনো প্রোডাক্ট নেই।</div>';
-    return;
-  }
-  el.innerHTML = products.map((p) => `
-    <div class="admin-item">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <img src="${esc(safeImg(p.image))}" alt="" />
-        <div>
-          <strong>${esc(p.name)}</strong><br/>
-          <small>৳${esc(p.price)} • ${esc(p.category)}</small>
-        </div>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-secondary btn-sm" data-edit="${esc(p.id)}">এডিট</button>
-        <button class="btn btn-danger btn-sm" data-delete="${esc(p.id)}">মুছুন</button>
-      </div>
-    </div>
-  `).join('');
-}
+  all: () => `<h3 class="sec">${esc(arg ? cats.find((c) => c.id === arg)?.name : "সব পণ্য")}</h3>${grid(prods.filter((p) => !arg || p.category_id === arg))}`,
 
-function renderAdminOrders() {
-  const el = $('adminOrderList');
-  if (!orders.length) {
-    el.innerHTML = '<div class="empty">এখনো কোনো অর্ডার আসেনি।</div>';
-    return;
-  }
-  el.innerHTML = orders.map((o) => {
-    const date = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString('bn-BD') : '';
-    const items = Array.isArray(o.items) ? o.items : [];
-    return `
-    <div class="order-card">
-      <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <strong>#ORD-${esc(o.id.slice(0, 6).toUpperCase())} — ${esc(o.customerName)}</strong>
-        <select data-status="${esc(o.id)}" style="padding:4px 6px; border-radius:6px;">
-          ${ORDER_STATUSES.map((s) => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-      </div>
-      <small>📞 ${esc(o.phone)} | 📍 ${esc(o.address)} | 🕒 ${esc(date)}</small>
-      <div style="margin-top:6px; font-size:0.9rem;">
-        ${items.map((it) => `${esc(it.name)} (×${esc(it.qty)})`).join(', ')} — <strong>মোট: ৳${esc(o.total)}</strong>
-      </div>
+  search: () => `<h3 class="sec">খোঁজার ফলাফল</h3>${grid(prods.filter((p) => (p.name + " " + (p.description || "")).toLowerCase().includes(queryText.toLowerCase())))}`,
+
+  favs: () => `<h3 class="sec">পছন্দের পণ্য</h3>${grid(prods.filter((p) => favs.includes(p.id)), "♡ চিহ্নে চাপ দিলে পণ্য এখানে জমা হবে")}`,
+
+  product: () => {
+    const p = prods.find((x) => x.id === arg);
+    if (!p) return pages.all();
+    return `<div class="box">${safeImg(p.image) ? `<img src="${esc(safeImg(p.image))}" alt="" style="width:100%;border-radius:12px">` : pic("", catIcon(p.category_id))}
+      <h2>${esc(p.name)}</h2><div class="price"><b>${tk(p.price)}</b>${p.old_price > p.price ? `<s>${tk(p.old_price)}</s>` : ""}</div>
+      <p style="white-space:pre-wrap">${esc(p.description)}</p>
+      ${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
+      ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}</div>`;
+  },
+
+  cart: () => {
+    const it = cartItems();
+    if (!it.length) return `<p class="center muted">আপনার ঝুড়ি খালি</p>`;
+    const sub = it.reduce((a, i) => a + Number(i.p.price) * i.qty, 0);
+    const d = Number(S.delivery || 0);
+    return `<div class="box">${it.map(({ p, qty }) => `<div class="row">${pic(p.image, catIcon(p.category_id), "thumb")}
+      <div class="grow">${esc(p.name)}<br><b>${tk(Number(p.price) * qty)}</b></div>
+      <div class="qty row"><button type="button" data-a="qty" data-id="${esc(p.id)}" data-n="-1">−</button>${qty}<button type="button" data-a="qty" data-id="${esc(p.id)}" data-n="1">+</button></div></div>`).join("")}
+      <div>পণ্য: ${tk(sub)} · ডেলিভারি: ${tk(d)}<br><b>মোট: ${tk(sub + d)}</b></div></div>
+    <form class="box" id="checkout"><h3>ডেলিভারির ঠিকানা</h3>
+      <label>আপনার নাম<input name="name" required maxlength="80"></label>
+      <label>মোবাইল নম্বর<input name="phone" required inputmode="tel" pattern="01[0-9]{9}" maxlength="11" placeholder="01XXXXXXXXX"></label>
+      <label>পুরো ঠিকানা<textarea name="address" required maxlength="300" rows="3"></textarea></label>
+      <label>পেমেন্ট<select name="payment"><option value="cod">ক্যাশ অন ডেলিভারি</option>${S.bkash ? '<option value="bkash">bKash</option>' : ""}${S.nagad ? '<option value="nagad">Nagad</option>' : ""}</select></label>
+      <div id="payinfo"></div>
+      <button class="btn wa">📲 অর্ডার করুন (WhatsApp)</button></form>`;
+  },
+
+  done: () => `<div class="box center"><h1>✅</h1><h2>অর্ডার প্রস্তুত!</h2><p>অর্ডার নম্বর: <b>#${esc(arg)}</b></p>${waLink
+    ? `<a class="btn wa" href="${esc(waLink)}" target="_blank" rel="noopener">📲 WhatsApp-এ অর্ডার পাঠান</a><p><b>WhatsApp খুলে Send ➤ চাপলে আপনার অর্ডার সরাসরি চলে যাবে।</b></p>`
+    : `<p>দোকানের WhatsApp নম্বর এখনো বসানো হয়নি।</p>`}
+    <p class="muted">আমরা ফোন করে নিশ্চিত করব।</p><button class="btn" data-a="go" data-v="home">আরও কেনাকাটা</button></div>`,
+
+  account: () => admin(),
+};
+
+/* ---------- Admin Panel (locked strictly to rkha04213@gmail.com) ---------- */
+function admin() {
+  if (!isAdmin) {
+    return `<div class="box">
+      <h2>🔒 অ্যাডমিন লগইন</h2>
+      <p class="muted">শুধুমাত্র দোকানের মালিক অনুমোদিত Google অ্যাকাউন্ট দিয়ে এখানে প্রবেশ করতে পারবেন।</p>
+      ${authMsg ? `<div class="err-box">${authMsg}</div>` : ""}
+      <button class="btn" data-a="glogin">Google দিয়ে লগইন করুন</button>
     </div>`;
-  }).join('');
+  }
+  const tabs = [["dash", "হিসাব"], ["products", "পণ্য"], ["categories", "ক্যাটাগরি"], ["orders", "অর্ডার"], ["design", "থিম ও ব্যানার"], ["info", "দোকানের তথ্য"]];
+  return `<div class="tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? "on" : ""}" data-a="tab" data-v="${k}">${n}</button>`).join("")}<button data-a="logout">বের হোন</button></div>${panels[tab]()}`;
 }
 
-async function updateOrderStatus(id, status) {
+const field = (l, name, val, extra = "") => `<label>${l}<input name="${name}" value="${esc(val)}" ${extra}></label>`;
+const listRow = (table, x, sub, icon) => `<div class="row">${pic(x.image, icon, "thumb")}<div class="grow">${esc(x.name)}<br><span class="muted">${sub}</span></div>
+  <button data-a="edit" data-id="${esc(x.id)}">✏️</button><button data-a="del" data-t="${table}" data-id="${esc(x.id)}">🗑️</button></div>`;
+
+const panels = {
+  dash: () => {
+    const good = orders.filter((o) => o.status !== "বাতিল");
+    return `<div class="stats">
+      <div><b>${prods.length}</b>পণ্য</div>
+      <div><b>${orders.length}</b>মোট অর্ডার</div>
+      <div><b>${orders.filter((o) => o.status === STATUS[0]).length}</b>নতুন অর্ডার</div>
+      <div><b>${tk(good.filter((o) => o.status === STATUS[3]).reduce((a, o) => a + Number(o.total), 0))}</b>সম্পন্ন বিক্রি</div>
+    </div>
+    ${!cats.length && !prods.length ? `<div class="box"><p class="muted">দোকান এখন খালি। চাইলে এক ক্লিকে নমুনা ক্যাটাগরি ও পণ্য যোগ করতে পারেন:</p><button class="btn" data-a="seed">➕ নমুনা ক্যাটাগরি ও পণ্য যোগ করুন</button></div>` : ""}`;
+  },
+
+  products: () => {
+    const p = prods.find((x) => x.id === editing) || { in_stock: true };
+    return `<form class="box" id="product"><h3>${editing ? "পণ্য সম্পাদনা" : "নতুন পণ্য যোগ করুন"}</h3>
+      ${picker("image", p.image, "📷 গ্যালারি থেকে ছবি")}
+      ${field("পণ্যের নাম", "name", p.name ?? "", "required maxlength=\"150\"")}
+      <label>ক্যাটাগরি<select name="category_id"><option value="">ক্যাটাগরি বেছে নিন</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === p.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      ${field("বিক্রয় মূল্য (৳)", "price", p.price ?? "", 'type="number" min="0" step="any" required')}
+      ${field("আগের দাম (ছাড় দেখাতে চাইলে)", "old_price", p.old_price || "", 'type="number" min="0" step="any"')}
+      <label>বিবরণ<textarea name="description" rows="3" maxlength="1000">${esc(p.description)}</textarea></label>
+      <label>স্টক<select name="in_stock"><option value="1">আছে</option><option value="0" ${p.in_stock ? "" : "selected"}>নেই</option></select></label>
+      <button class="btn">সেভ করুন</button>${editing ? `<button type="button" class="btn alt" data-a="cancel">বাতিল</button>` : ""}</form>
+    <div class="box">${prods.map((x) => listRow("lt_products", x, tk(x.price) + (x.in_stock ? "" : " · স্টকে নেই"), catIcon(x.category_id))).join("") || "কোনো পণ্য নেই"}</div>`;
+  },
+
+  categories: () => {
+    const c = cats.find((x) => x.id === editing) || {};
+    return `<form class="box" id="category"><h3>${editing ? "ক্যাটাগরি সম্পাদনা" : "নতুন ক্যাটাগরি"}</h3>
+      ${picker("image", c.image, "📷 গ্যালারি থেকে ছবি")}
+      ${field("নাম", "name", c.name ?? "", "required maxlength=\"80\"")}
+      ${field("ইমোজি (ছবি না দিলে)", "icon", c.icon ?? "📦", "maxlength=\"10\"")}
+      <button class="btn">সেভ করুন</button>${editing ? `<button type="button" class="btn alt" data-a="cancel">বাতিল</button>` : ""}</form>
+    <div class="box">${cats.map((x) => listRow("lt_categories", x, "", x.icon)).join("") || "কোনো ক্যাটাগরি নেই"}</div>`;
+  },
+
+  orders: () => orders.map((o) => `<div class="box"><b>#${esc(o.no)} · ${tk(o.total)}</b>
+      <span class="muted">${esc(o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("bn-BD") : "")}</span>
+      <div>${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.address)}</div>
+      <div>${(Array.isArray(o.items) ? o.items : []).map((i) => `${esc(i.name)} × ${esc(i.qty)} = ${tk(Number(i.price) * Number(i.qty))}`).join("<br>")}</div>
+      <div>পেমেন্ট: ${esc(o.payment)} ${o.trx ? "· TrxID: " + esc(o.trx) : ""}</div>
+      <select data-status="${esc(o.id)}">${STATUS.map((s) => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>`).join("") || `<p class="center muted">এখনো কোনো অর্ডার নেই</p>`,
+
+  design: () => `<form class="box" id="design"><h3>থিম</h3>
+      <label>থিমের রং<input type="color" name="color" value="${esc(S.color)}"></label>
+      ${picker("logo", S.logo, "📷 লোগো")}${safeImg(S.logo) ? '<label class="row"><input type="checkbox" name="nologo" style="width:auto">লোগো সরিয়ে দিন</label>' : ""}
+      ${picker("header", S.header, "📷 উপরের থিমের ছবি (হেডার)")}${safeImg(S.header) ? '<label class="row"><input type="checkbox" name="noheader" style="width:auto">হেডারের ছবি সরিয়ে দিন</label>' : ""}
+      <label>📷 নতুন ব্যানার (সর্বোচ্চ ৪টি, চওড়া ২:১ ছবি ভালো)<input type="file" accept="image/*" name="banners" multiple></label>
+      <button class="btn">সেভ করুন</button></form>
+    <div class="box"><h3>বর্তমান ব্যানার</h3>${S.banners.map((b, i) => `<div class="row"><img src="${esc(safeImg(b))}" class="grow" style="max-height:100px;object-fit:cover" alt=""><button data-a="delbanner" data-n="${i}">🗑️</button></div>`).join("") || '<span class="muted">কোনো ব্যানার নেই</span>'}</div>`,
+
+  info: () => `<form class="box" id="info">
+      ${field("দোকানের নাম", "name", S.name, "required maxlength=\"100\"")}
+      ${field("স্লোগান", "tagline", S.tagline, "maxlength=\"200\"")}
+      ${field("নোটিশ (খালি রাখলে দেখাবে না)", "notice", S.notice, "maxlength=\"300\"")}
+      ${field("ফোন নম্বর", "phone", S.phone, 'inputmode="tel" maxlength="20"')}
+      ${field("WhatsApp নম্বর (01XXXXXXXXX)", "whatsapp", S.whatsapp, 'inputmode="tel" maxlength="20"')}
+      ${field("Messenger ইউজারনেম (m.me/ এর পরের অংশ)", "messenger", S.messenger, "maxlength=\"80\"")}
+      ${field("ডেলিভারি চার্জ (৳)", "delivery", S.delivery, 'type="number" min="0"')}
+      ${field("bKash নম্বর", "bkash", S.bkash, 'inputmode="tel" maxlength="20"')}
+      ${field("Nagad নম্বর", "nagad", S.nagad, 'inputmode="tel" maxlength="20"')}
+      <button class="btn">সেভ করুন</button></form>`,
+};
+
+/* ---------- Render & Events ---------- */
+function render() {
+  document.title = `${S.name} — ${S.tagline}`;
+  document.documentElement.style.setProperty("--c", /^#[0-9a-f]{6}$/i.test(S.color) ? S.color : DEFAULTS.color);
+  $("#app").innerHTML = (view === "account" ? "" : header()) + pages[view]() +
+    (view === "home" && S.phone ? `<p class="center">📞 <a href="tel:${esc(S.phone)}">${esc(S.phone)}</a></p>` : "");
+  const n = cartItems().reduce((a, i) => a + i.qty, 0);
+  $("#nav").innerHTML = [
+    ["account", "👤", isAdmin ? "অ্যাডমিন" : "লগ ইন"],
+    ["all", "🛍️", "সব পণ্য"],
+    ["home", "🏠", "হোম"],
+    ["favs", "♡", "পছন্দ", favs.length],
+    ["cart", "🛒", "ঝুড়ি", n],
+  ].map(([v, i, l, b]) => `<button data-a="go" data-v="${v}"><i>${i}</i>${l}${b !== undefined ? `<span class="badge">${b}</span>` : ""}</button>`).join("");
+  const wa = waNum();
+  $("#float").innerHTML = view === "account" ? "" :
+    (S.messenger ? `<a style="background:#0a7cff" href="https://m.me/${encodeURIComponent(S.messenger)}" target="_blank" rel="noopener">💬</a>` : "") +
+    (wa ? `<a style="background:#25d366" href="https://wa.me/${wa}" target="_blank" rel="noopener">WA</a>` : "");
+}
+
+function go(v, a = null) { view = v; arg = a; editing = null; render(); scrollTo(0, 0); }
+
+async function run(fn, ok) {
   try {
-    try { await updateDoc(doc(db, 'orders', id), { status }); }
-    catch (err) { handleFirestoreError(err, 'update', `orders/${id}`); }
-  } catch (err) {
-    reportError(err, 'স্ট্যাটাস আপডেট করা যায়নি।');
+    await fn();
+    await db.load();
+    render();
+    if (ok) toast(ok);
+  } catch (e) {
+    console.error(e);
+    toast("সমস্যা: " + (e?.message || e));
   }
 }
 
-function fillSettingsForm() {
-  $('setStoreName').value = settings.storeName;
-  $('setHeroTitle').value = settings.heroTitle;
-  $('setHeroSubtitle').value = settings.heroSubtitle;
-  $('setAnnouncement').value = settings.announcement;
-  $('setPhone').value = settings.phone;
+function sure(el) {
+  if (el.dataset.sure) return true;
+  el.dataset.sure = 1;
+  toast("মুছতে চাইলে আবার 🗑️ চাপুন");
+  setTimeout(() => delete el.dataset.sure, 3500);
+  return false;
 }
 
-function renderThemePresets() {
-  const el = $('themePresets');
+async function googleAdminLogin() {
+  authMsg = "";
+  if (window.self !== window.top) {
+    authMsg = `লগইন উইন্ডো খোলা যায়নি। <a href="${esc(standaloneUrl.toString())}" target="_blank" rel="noopener noreferrer" style="color:#991b1b;text-decoration:underline">Open in Browser to Sign In</a>`;
+    render();
+    return;
+  }
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    if (!isAdminUser(cred.user)) {
+      await signOut(auth);
+      isAdmin = false;
+      authMsg = "এই Google অ্যাকাউন্টটি অ্যাডমিন নয়। শুধু দোকানের মালিক প্রবেশ করতে পারবেন।";
+      render();
+      return;
+    }
+    isAdmin = true;
+    await db.load();
+    render();
+    toast("অ্যাডমিন লগইন সফল ✅");
+  } catch (err) {
+    console.error(err);
+    if (POPUP_FALLBACK_CODES.includes(err?.code)) {
+      authMsg = `লগইন উইন্ডো ব্লক হয়েছে। <a href="${esc(standaloneUrl.toString())}" target="_blank" rel="noopener noreferrer" style="color:#991b1b;text-decoration:underline">Open in Browser to Sign In</a>`;
+    } else {
+      authMsg = "লগইন করা যায়নি। আবার চেষ্টা করুন।";
+    }
+    render();
+  }
+}
+
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-a]");
   if (!el) return;
-  el.innerHTML = THEME_PRESETS.map((p, idx) => `
-    <button type="button" class="preset-btn" data-preset="${idx}">
-      <span class="preset-swatches">
-        <span class="preset-dot" style="background:${esc(p.theme.primaryColor)}"></span>
-        <span class="preset-dot" style="background:${esc(p.theme.accentColor)}"></span>
-        <span class="preset-dot" style="background:${esc(p.theme.bgColor)}"></span>
-      </span>
-      <span>${esc(p.name)}</span>
-    </button>
-  `).join('');
-}
+  const { a, id, v, n, t } = el.dataset;
+  if (a === "go") go(v);
+  else if (a === "cat") go("all", id);
+  else if (a === "open") go("product", id);
+  else if (a === "add") { cart[id] = Math.min(99, (cart[id] || 0) + 1); ls.set("cart", cart); render(); toast("ঝুড়িতে যোগ হয়েছে"); }
+  else if (a === "buy") { cart[id] = cart[id] || 1; ls.set("cart", cart); go("cart"); }
+  else if (a === "qty") { cart[id] = Math.min(99, (cart[id] || 0) + Number(n)); if (cart[id] <= 0) delete cart[id]; ls.set("cart", cart); render(); }
+  else if (a === "fav") { favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; ls.set("favs", favs); render(); }
+  else if (a === "tab") { tab = v; editing = null; run(async () => {}); }
+  else if (a === "edit") { editing = id; render(); scrollTo(0, 0); }
+  else if (a === "cancel") { editing = null; render(); }
+  else if (a === "del") { if (sure(el)) run(() => db.remove(t, id), "মুছে ফেলা হয়েছে"); }
+  else if (a === "delbanner") { if (sure(el)) run(() => db.settings({ ...S, banners: S.banners.filter((_, i) => i !== Number(n)) }), "মুছে ফেলা হয়েছে"); }
+  else if (a === "glogin") { await googleAdminLogin(); }
+  else if (a === "seed") { run(() => db.seedDemo(), "নমুনা ক্যাটাগরি ও পণ্য যোগ হয়েছে ✅"); }
+  else if (a === "logout") { await signOut(auth); isAdmin = false; orders = []; authMsg = ""; go("home"); }
+});
 
-function syncHeroImgPreview(imgSrc) {
-  const preview = $('thHeroImgPreview');
-  const removeBtn = $('removeHeroImgBtn');
-  const valid = typeof imgSrc === 'string' && /^(https:\/\/|data:image\/)/.test(imgSrc);
-  if (valid) {
-    preview.src = imgSrc;
-    preview.style.display = 'block';
-    removeBtn.style.display = 'inline-block';
-  } else {
-    preview.removeAttribute('src');
-    preview.style.display = 'none';
-    removeBtn.style.display = 'none';
+document.addEventListener("change", (e) => {
+  if (e.target.name === "payment") {
+    const m = e.target.value;
+    const num = S[m];
+    $("#payinfo").innerHTML = m === "cod" ? "" : `<p><b>${esc(num)}</b> নম্বরে Send Money করুন, তারপর Transaction ID লিখুন।</p><label>Transaction ID<input name="trx" required maxlength="40"></label>`;
   }
-}
+  const oid = e.target.dataset.status;
+  if (oid) run(() => db.save("lt_orders", { id: oid, status: e.target.value }), "অর্ডারের অবস্থা বদলেছে");
+});
 
-function fillThemeForm(t = settings.theme, heroImg = settings.heroImage || '') {
-  const th = { ...DEFAULT_THEME, ...t };
-  $('thPrimary').value = th.primaryColor;
-  $('thAccent').value = th.accentColor;
-  $('thBg').value = th.bgColor;
-  $('thCard').value = th.cardColor;
-  $('thText').value = th.textColor;
-  $('thOrderBtn').value = th.orderBtnColor;
-  $('thRadius').value = th.cardRadius;
-  $('thGridCols').value = th.gridCols;
-  $('thHeroStyle').value = th.heroStyle;
-  $('thFont').value = th.fontStyle;
-  $('thShowHero').checked = th.showHero !== false;
-  if (heroImg !== null) {
-    currentHeroImage = heroImg;
-    $('thHeroImgInput').value = '';
-    syncHeroImgPreview(currentHeroImage);
-  }
-}
-
-function handleHeroImageUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (evt) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const maxW = 1200;
-      const maxH = 600;
-      let w = img.width;
-      let h = img.height;
-      if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
-      if (h > maxH) { w = Math.round(w * (maxH / h)); h = maxH; }
-      canvas.width = w;
-      canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      let quality = 0.82;
-      let data = canvas.toDataURL('image/jpeg', quality);
-      while (data.length > 450000 && quality > 0.3) {
-        quality -= 0.1;
-        data = canvas.toDataURL('image/jpeg', quality);
+document.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const d = Object.fromEntries([...new FormData(f)].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v.trim()]));
+  if (f.id === "search") { queryText = d.q; return go(queryText ? "search" : "home"); }
+  const btn = f.querySelector("button:not([type=button])");
+  if (btn) btn.disabled = true;
+  try {
+    if (f.id === "checkout") {
+      const chosen = cartItems();
+      if (!chosen.length) return;
+      const no = await db.order({ ...d, trx: d.trx || "" }, chosen);
+      waLink = waOrder(no, d, chosen);
+      cart = {};
+      ls.set("cart", cart);
+      go("done", no);
+      if (waLink && window.self === window.top) location.href = waLink;
+      db.load().catch(() => {});
+    } else if (f.id === "product" || f.id === "category") {
+      toast("সেভ হচ্ছে…");
+      const colName = f.id === "product" ? "lt_products" : "lt_categories";
+      const row = f.id === "product"
+        ? {
+          name: d.name,
+          category_id: d.category_id || "",
+          price: Number(d.price),
+          old_price: Number(d.old_price || 0),
+          description: d.description || "",
+          in_stock: d.in_stock === "1",
+        }
+        : { name: d.name, icon: d.icon || "📦" };
+      const img = await fileFrom(f, "image", 800, 300000);
+      if (img) row.image = img;
+      else if (!editing) row.image = "";
+      if (editing) row.id = editing;
+      await db.save(colName, row);
+      editing = null;
+      await db.load();
+      render();
+      toast("সেভ হয়েছে ✅");
+    } else if (f.id === "design") {
+      toast("ছবি সেভ হচ্ছে…");
+      const next = { ...S, color: d.color };
+      const logo = await fileFrom(f, "logo", 320, 90000);
+      const head = await fileFrom(f, "header", 900, 140000);
+      if (d.nologo) next.logo = "";
+      if (logo) next.logo = logo;
+      if (d.noheader) next.header = "";
+      if (head) next.header = head;
+      const added = [];
+      for (const file of f.elements.banners.files) {
+        if (S.banners.length + added.length >= 4) break;
+        added.push(await shrink(file, 960, 140000));
       }
-      currentHeroImage = data;
-      syncHeroImgPreview(currentHeroImage);
-      applyHeroImage(currentHeroImage);
-    };
-    img.src = evt.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-function removeHeroImage() {
-  currentHeroImage = '';
-  $('thHeroImgInput').value = '';
-  syncHeroImgPreview('');
-  applyHeroImage('');
-}
-
-function readThemeFromForm() {
-  return {
-    primaryColor: $('thPrimary').value,
-    accentColor: $('thAccent').value,
-    bgColor: $('thBg').value,
-    cardColor: $('thCard').value,
-    textColor: $('thText').value,
-    orderBtnColor: $('thOrderBtn').value,
-    cardRadius: $('thRadius').value,
-    gridCols: $('thGridCols').value,
-    heroStyle: $('thHeroStyle').value,
-    fontStyle: $('thFont').value,
-    showHero: $('thShowHero').checked,
-  };
-}
-
-async function saveTheme(e) {
-  e.preventDefault();
-  const theme = readThemeFromForm();
-  const data = {
-    storeName: settings.storeName,
-    heroTitle: settings.heroTitle,
-    heroSubtitle: settings.heroSubtitle,
-    announcement: settings.announcement,
-    phone: settings.phone,
-    heroImage: currentHeroImage || '',
-    theme,
-    updatedAt: serverTimestamp(),
-  };
-  const btn = $('saveThemeBtn');
-  btn.disabled = true;
-  try {
-    try { await setDoc(doc(db, 'settings', 'store'), data); }
-    catch (err) { handleFirestoreError(err, 'write', 'settings/store'); }
-    alert('ওয়েবসাইটের থিম, ব্যানার ও ডিজাইন সেভ হয়েছে!');
+      next.banners = [...S.banners, ...added].slice(0, 4);
+      await db.settings(next);
+      await db.load();
+      render();
+      toast("থিম সেভ হয়েছে ✅");
+    } else if (f.id === "info") {
+      await db.settings({ ...S, ...d, delivery: Number(d.delivery || 0) });
+      await db.load();
+      render();
+      toast("সেভ হয়েছে ✅");
+    }
   } catch (err) {
-    reportError(err, 'থিম সেভ করা যায়নি।');
+    console.error(err);
+    toast("সমস্যা: " + (err.message || "আবার চেষ্টা করুন"));
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
-}
+});
 
-function resetThemeToDefault() {
-  fillThemeForm(DEFAULT_THEME, '');
-  applyTheme(DEFAULT_THEME);
-  applyHeroImage('');
-}
-
-async function saveSettings(e) {
-  e.preventDefault();
-  const data = {
-    storeName: $('setStoreName').value.trim(),
-    heroTitle: $('setHeroTitle').value.trim(),
-    heroSubtitle: $('setHeroSubtitle').value.trim(),
-    announcement: $('setAnnouncement').value.trim(),
-    phone: $('setPhone').value.trim(),
-    heroImage: settings.heroImage || '',
-    theme: { ...DEFAULT_THEME, ...(settings.theme || {}) },
-    updatedAt: serverTimestamp(),
-  };
+onAuthStateChanged(auth, async (user) => {
+  isAdmin = isAdminUser(user);
+  if (user && !isAdmin && view === "account") {
+    authMsg = "এই Google অ্যাকাউন্টটি অ্যাডমিন নয়। শুধু দোকানের মালিক প্রবেশ করতে পারবেন।";
+  } else if (isAdmin) {
+    authMsg = "";
+  }
   try {
-    try { await setDoc(doc(db, 'settings', 'store'), data); }
-    catch (err) { handleFirestoreError(err, 'write', 'settings/store'); }
-    alert('ওয়েবসাইট ও WhatsApp নম্বর আপডেট হয়েছে!');
-  } catch (err) {
-    reportError(err, 'সেটিংস সেভ করা যায়নি।');
+    await db.load();
+    render();
+  } catch (e) {
+    console.error(e);
+    $("#app").innerHTML = `<p class="center">সাইট লোড করা যায়নি। পেজটি রিলোড করুন।</p>`;
   }
-}
-
-function exportBackup() {
-  const data = { settings, products, orders };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'tak-bd-laksam-backup.json';
-  a.click();
-}
-
-async function seedDemoProducts() {
-  if (!confirm('৩টি ডেমো প্রোডাক্ট যোগ করতে চান?')) return;
-  try {
-    for (const p of DEMO_PRODUCTS) {
-      try { await addDoc(collection(db, 'products'), { ...p, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }); }
-      catch (err) { handleFirestoreError(err, 'create', 'products'); }
-    }
-  } catch (err) {
-    reportError(err, 'ডেমো প্রোডাক্ট যোগ করা যায়নি।');
-  }
-}
-
-function openModal(id) { $(id).classList.add('open'); }
-function closeModal(id) {
-  $(id).classList.remove('open');
-  if (id === 'adminModal') {
-    applyTheme(settings.theme);
-    applyHeroImage(settings.heroImage || '');
-  }
-}
-
-/* ---------- Event wiring ---------- */
-$('cartBtn').addEventListener('click', openCart);
-$('searchInput').addEventListener('input', renderProducts);
-$('adminBtn').addEventListener('click', openAdmin);
-$('signOutBtn').addEventListener('click', () => { closeModal('adminModal'); signOut(auth); });
-$('checkoutForm').addEventListener('submit', submitOrder);
-$('productForm').addEventListener('submit', saveProduct);
-$('resetProdBtn').addEventListener('click', resetProductForm);
-$('prodImageInput').addEventListener('change', handleImageUpload);
-$('settingsForm').addEventListener('submit', saveSettings);
-$('themeForm').addEventListener('submit', saveTheme);
-$('themeForm').addEventListener('input', () => applyTheme(readThemeFromForm()));
-$('themeForm').addEventListener('change', () => applyTheme(readThemeFromForm()));
-$('thHeroImgInput').addEventListener('change', handleHeroImageUpload);
-$('removeHeroImgBtn').addEventListener('click', removeHeroImage);
-$('resetThemeBtn').addEventListener('click', resetThemeToDefault);
-$('themePresets').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-preset]');
-  if (!b) return;
-  const preset = THEME_PRESETS[Number(b.dataset.preset)];
-  if (!preset) return;
-  fillThemeForm(preset.theme, null);
-  applyTheme(preset.theme);
 });
-$('exportBtn').addEventListener('click', exportBackup);
-$('seedBtn').addEventListener('click', seedDemoProducts);
-
-$('categoryTabs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cat]');
-  if (!b) return;
-  selectedCategory = b.dataset.cat;
-  renderCategories();
-  renderProducts();
-});
-$('productGrid').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-order]');
-  if (b) orderNow(b.dataset.order);
-});
-$('cartItems').addEventListener('click', (e) => {
-  const inc = e.target.closest('[data-inc]');
-  if (inc) {
-    const i = Number(inc.dataset.inc);
-    if (cart[i]) cart[i].qty += 1;
-    updateCartBadge();
-    return openCart();
-  }
-  const dec = e.target.closest('[data-dec]');
-  if (dec) {
-    const i = Number(dec.dataset.dec);
-    if (cart[i]) {
-      cart[i].qty -= 1;
-      if (cart[i].qty <= 0) cart.splice(i, 1);
-    }
-    updateCartBadge();
-    return openCart();
-  }
-  const b = e.target.closest('[data-remove]');
-  if (!b) return;
-  cart.splice(Number(b.dataset.remove), 1);
-  updateCartBadge();
-  openCart();
-});
-$('adminProductList').addEventListener('click', (e) => {
-  const ed = e.target.closest('[data-edit]');
-  if (ed) return editProduct(ed.dataset.edit);
-  const del = e.target.closest('[data-delete]');
-  if (del) deleteProduct(del.dataset.delete);
-});
-$('adminOrderList').addEventListener('change', (e) => {
-  const s = e.target.closest('[data-status]');
-  if (s) updateOrderStatus(s.dataset.status, s.value);
-});
-document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab, b)));
-document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
-document.querySelectorAll('.modal-backdrop').forEach((bd) => {
-  bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(bd.id); });
-});
-
-renderSettings();
