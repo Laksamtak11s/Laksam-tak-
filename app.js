@@ -413,11 +413,9 @@ const grid = (list, empty = "কোনো পণ্য পাওয়া যা
   : `<p class="center muted">${empty}</p>`);
 
 function header() {
-  const h = new Date().getHours();
-  const g = h < 5 ? "শুভ রাত্রি" : h < 12 ? "শুভ সকাল" : h < 15 ? "শুভ দুপুর" : h < 18 ? "শুভ বিকাল" : h < 20 ? "শুভ সন্ধ্যা" : "শুভ রাত্রি";
   return `<header style="${safeImg(S.header) ? `background-image:url('${esc(safeImg(S.header))}')` : ""}">
     <div class="brand" data-a="go" data-v="home">${safeImg(S.logo) ? `<img src="${esc(safeImg(S.logo))}" alt="">` : "🛍️"}<span>${esc(S.name)}</span></div>
-    <h2>${g}! ${esc(S.tagline)}</h2>
+    ${S.tagline ? `<h2>${esc(S.tagline)}</h2>` : ""}
     <form class="search" id="search"><input name="q" placeholder="পণ্য খুঁজুন…" value="${esc(queryText)}"><button aria-label="খুঁজুন">🔍</button></form></header>
     ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ""}`;
 }
