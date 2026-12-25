@@ -15,12 +15,14 @@ img{display:block;max-width:100%}
 header{background:var(--c) center/cover;color:#fff;padding:12px 14px 14px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;text-shadow:0 1px 4px #0006;cursor:pointer}
 .brand img{height:46px;width:46px;object-fit:contain;background:#fff;border-radius:10px}
-header h2{text-align:center;font-size:17px;margin:6px 0 10px;text-shadow:0 1px 4px #0006}
+header h2{text-align:center;font-size:17px;margin:6px 0 10px;text-shadow:0 1px 4px #0006;overflow:hidden;white-space:nowrap}
+header h2 span{display:inline-block;padding-left:100%;animation:taglineScroll 14s linear infinite}
+@keyframes taglineScroll{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
 .search{display:flex;background:#fff;border-radius:8px;overflow:hidden}
 .search input{flex:1;border:0;padding:12px;outline:0;color:#222;min-width:0}
 .search button{padding:0 18px;background:var(--c);color:#fff;border:3px solid #fff;border-radius:10px}
 .notice{background:#fff7d6;padding:8px 14px;font-size:14px;text-align:center}
-.banner{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:10px 12px;scrollbar-width:none}
+.banner{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;gap:10px;padding:10px 12px;scrollbar-width:none}
 .banner>*{flex:0 0 100%;scroll-snap-align:center;border-radius:14px;aspect-ratio:2/1;object-fit:cover;box-shadow:0 3px 10px #0002}
 .hero{background:linear-gradient(120deg,var(--c),#ffb347);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px}
 .title{background:var(--c);color:#fff;text-align:center;padding:12px;font-weight:700;margin:8px 12px 0;border-radius:8px 8px 0 0}
@@ -76,6 +78,6 @@ input[type=color]{height:48px;padding:4px}
 <div class="float" id="float"></div>
 <nav id="nav"></nav>
 <div id="toast"></div>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

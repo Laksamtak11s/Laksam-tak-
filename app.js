@@ -430,7 +430,7 @@ const grid = (list, empty = "কোনো পণ্য পাওয়া যা
 function header() {
   return `<header style="${safeImg(S.header) ? `background-image:url('${esc(safeImg(S.header))}')` : ""}">
     <div class="brand" data-a="go" data-v="home">${safeImg(S.logo) ? `<img src="${esc(safeImg(S.logo))}" alt="">` : "🛍️"}<span>${esc(S.name)}</span></div>
-    ${S.tagline ? `<h2>${esc(S.tagline)}</h2>` : ""}
+    ${S.tagline ? `<h2><span>${esc(S.tagline)}</span></h2>` : ""}
     <form class="search" id="search"><input name="q" placeholder="পণ্য খুঁজুন…" value="${esc(queryText)}"><button aria-label="খুঁজুন">🔍</button></form></header>
     ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ""}`;
 }
@@ -440,7 +440,7 @@ const cartItems = () => Object.entries(cart)
   .filter((i) => i.p && i.p.in_stock);
 
 const pages = {
-  home: () => `<div class="banner">${S.banners.length
+  home: () => `<div class="banner" id="heroBanner">${S.banners.length
     ? S.banners.map((b) => `<img src="${esc(safeImg(b))}" alt="অফার">`).join("")
     : `<div class="hero"><h1>ঘরে বসে বাজার করুন</h1><p>অর্ডার করুন, পৌঁছে দেওয়ার দায়িত্ব আমাদের</p></div>`}</div>
     <div class="title">সব ক্যাটাগরি</div>
@@ -584,6 +584,31 @@ const panels = {
       <button class="btn">সেভ করুন</button></form>`,
 };
 
+let bannerTimer = null;
+function startBannerAutoSlide() {
+  clearInterval(bannerTimer);
+  bannerTimer = null;
+  if (view !== "home") return;
+  const el = $("#heroBanner");
+  if (!el || el.children.length < 2) return;
+  let paused = false;
+  const step = () => {
+    if (paused || !document.body.contains(el)) return;
+    const slides = [...el.children];
+    const w = slides[0].offsetWidth || el.clientWidth || 1;
+    const cur = Math.round(el.scrollLeft / (w + 10));
+    const next = (cur + 1) % slides.length;
+    el.scrollTo({ left: slides[next].offsetLeft - el.offsetLeft, behavior: "smooth" });
+  };
+  el.addEventListener("touchstart", () => { paused = true; }, { passive: true });
+  el.addEventListener("pointerdown", () => { paused = true; }, { passive: true });
+  const resume = () => { paused = false; };
+  el.addEventListener("touchend", resume, { passive: true });
+  el.addEventListener("pointerup", resume, { passive: true });
+  el.addEventListener("pointercancel", resume, { passive: true });
+  bannerTimer = setInterval(step, 3500);
+}
+
 /* ---------- Render & Events ---------- */
 function render() {
   document.title = `${S.name} — ${S.tagline}`;
@@ -602,6 +627,7 @@ function render() {
   $("#float").innerHTML = view === "account" ? "" :
     (S.messenger ? `<a style="background:#0a7cff" href="https://m.me/${encodeURIComponent(S.messenger)}" target="_blank" rel="noopener">💬</a>` : "") +
     (wa ? `<a style="background:#25d366" href="https://wa.me/${wa}" target="_blank" rel="noopener">WA</a>` : "");
+  startBannerAutoSlide();
 }
 
 function go(v, a = null) { view = v; arg = a; editing = null; render(); scrollTo(0, 0); }
