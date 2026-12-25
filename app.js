@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
-  serverTimestamp,
+  serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const standaloneUrl = new URL(window.location.href);
@@ -202,6 +202,15 @@ const db = {
     if (isAdmin) {
       try {
         const oSnap = await getDocs(collection(fsDb, "lt_orders"));
+        orders = oSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      } catch (err) {
+        orders = [];
+        try { handleFirestoreError(err, "list", "lt_orders"); } catch (_) {}
+      }
+    } else if (auth.currentUser) {
+      try {
+        const oSnap = await getDocs(query(collection(fsDb, "lt_orders"), where("ownerId", "==", auth.currentUser.uid)));
         orders = oSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       } catch (err) {
@@ -428,8 +437,17 @@ const grid = (list, empty = "কোনো পণ্য পাওয়া যা
   : `<p class="center muted">${empty}</p>`);
 
 function header() {
+  const u = auth.currentUser;
+  const authLabel = isAdmin
+    ? "⚙️ অ্যাডমিন"
+    : u
+      ? `👤 ${esc((u.displayName || "প্রোফাইল").split(" ")[0])}`
+      : "লগইন / রেজিস্ট্রেশন";
   return `<header style="${safeImg(S.header) ? `background-image:url('${esc(safeImg(S.header))}')` : ""}">
-    <div class="brand" data-a="go" data-v="home">${safeImg(S.logo) ? `<img src="${esc(safeImg(S.logo))}" alt="">` : "🛍️"}<span>${esc(S.name)}</span></div>
+    <div class="hdr-top">
+      <div class="brand" data-a="go" data-v="home">${safeImg(S.logo) ? `<img src="${esc(safeImg(S.logo))}" alt="">` : "🛍️"}<span>${esc(S.name)}</span></div>
+      <button class="auth-pill" data-a="go" data-v="account">${authLabel}</button>
+    </div>
     ${S.tagline ? `<h2><span>${esc(S.tagline)}</span></h2>` : ""}
     <form class="search" id="search"><input name="q" placeholder="পণ্য খুঁজুন…" value="${esc(queryText)}"><button aria-label="খুঁজুন">🔍</button></form></header>
     ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ""}`;
@@ -483,7 +501,7 @@ const pages = {
       <div class="qty row"><button type="button" data-a="qty" data-id="${esc(p.id)}" data-n="-1">−</button>${qty}<button type="button" data-a="qty" data-id="${esc(p.id)}" data-n="1">+</button></div></div>`).join("")}
       <div>পণ্য: ${tk(sub)} · ডেলিভারি: ${tk(d)}<br><b>মোট: ${tk(sub + d)}</b></div></div>
     <form class="box" id="checkout"><h3>ডেলিভারির ঠিকানা</h3>
-      <label>আপনার নাম<input name="name" required maxlength="80"></label>
+      <label>আপনার নাম<input name="name" value="${esc(auth.currentUser?.displayName || "")}" required maxlength="80"></label>
       <label>মোবাইল নম্বর<input name="phone" required inputmode="tel" pattern="01[0-9]{9}" maxlength="11" placeholder="01XXXXXXXXX"></label>
       <label>পুরো ঠিকানা<textarea name="address" required maxlength="300" rows="3"></textarea></label>
       <label>পেমেন্ট<select name="payment"><option value="cod">ক্যাশ অন ডেলিভারি</option>${S.bkash ? '<option value="bkash">bKash</option>' : ""}${S.nagad ? '<option value="nagad">Nagad</option>' : ""}</select></label>
@@ -499,15 +517,28 @@ const pages = {
   account: () => admin(),
 };
 
-/* ---------- Admin Panel (locked strictly to rkha04213@gmail.com) ---------- */
+/* ---------- Customer Account & Hidden Admin Panel (rkha04213@gmail.com only) ---------- */
 function admin() {
+  const u = auth.currentUser;
+  if (!u) {
+    return `<div class="box">
+      <h2>👤 লগইন / রেজিস্ট্রেশন করুন</h2>
+      <p class="muted">আপনার Gmail (Google অ্যাকাউন্ট) দিয়ে সহজেই অ্যাকাউন্ট খুলুন বা লগইন করুন। লগইন ছাড়াই আপনি সব পণ্য দেখতে ও অর্ডার করতে পারবেন।</p>
+      ${authMsg ? `<div class="err-box">${authMsg}</div>` : ""}
+      <button class="btn" data-a="glogin">Google (Gmail) দিয়ে লগইন / রেজিস্ট্রেশন করুন</button>
+    </div>`;
+  }
   if (!isAdmin) {
     return `<div class="box">
-      <h2>🔒 অ্যাডমিন লগইন</h2>
-      <p class="muted">শুধুমাত্র দোকানের মালিক অনুমোদিত Google অ্যাকাউন্ট দিয়ে এখানে প্রবেশ করতে পারবেন।</p>
-      ${authMsg ? `<div class="err-box">${authMsg}</div>` : ""}
-      <button class="btn" data-a="glogin">Google দিয়ে লগইন করুন</button>
-    </div>`;
+      <h2>👤 আমার অ্যাকাউন্ট</h2>
+      <div><b>${esc(u.displayName || "গ্রাহক")}</b><br><span class="muted">${esc(u.email || "")}</span></div>
+      <button class="btn alt" data-a="logout">লগ আউট</button>
+    </div>
+    <h3 class="sec">আমার অর্ডারসমূহ</h3>
+    ${orders.map((o) => `<div class="box"><b>#${esc(o.no)} · ${tk(o.total)} · ${esc(o.status)}</b>
+      <span class="muted">${esc(o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("bn-BD") : "")}</span>
+      <div>${(Array.isArray(o.items) ? o.items : []).map((i) => `${esc(i.name)} × ${esc(i.qty)} = ${tk(Number(i.price) * Number(i.qty))}`).join("<br>")}</div>
+      <div class="muted">📍 ${esc(o.address)}</div></div>`).join("") || `<p class="center muted">আপনার এখনো কোনো অর্ডার নেই।</p>`}`;
   }
   const tabs = [["dash", "হিসাব"], ["products", "পণ্য"], ["categories", "ক্যাটাগরি"], ["orders", "অর্ডার"], ["design", "থিম ও ব্যানার"], ["info", "দোকানের তথ্য"]];
   return `<div class="tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? "on" : ""}" data-a="tab" data-v="${k}">${n}</button>`).join("")}<button data-a="logout">বের হোন</button></div>${panels[tab]()}`;
@@ -617,7 +648,7 @@ function render() {
     (view === "home" && S.phone ? `<p class="center">📞 <a href="tel:${esc(S.phone)}">${esc(S.phone)}</a></p>` : "");
   const n = cartItems().reduce((a, i) => a + i.qty, 0);
   $("#nav").innerHTML = [
-    ["account", "👤", isAdmin ? "অ্যাডমিন" : "লগ ইন"],
+    ["account", "👤", isAdmin ? "অ্যাডমিন" : auth.currentUser ? "প্রোফাইল" : "লগইন"],
     ["all", "🛍️", "সব পণ্য"],
     ["home", "🏠", "হোম"],
     ["favs", "♡", "পছন্দ", favs.length],
@@ -661,17 +692,10 @@ async function googleAdminLogin() {
   }
   try {
     const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-    if (!isAdminUser(cred.user)) {
-      await signOut(auth);
-      isAdmin = false;
-      authMsg = "এই Google অ্যাকাউন্টটি অ্যাডমিন নয়। শুধু দোকানের মালিক প্রবেশ করতে পারবেন।";
-      render();
-      return;
-    }
-    isAdmin = true;
+    isAdmin = isAdminUser(cred.user);
     await db.load();
     render();
-    toast("অ্যাডমিন লগইন সফল ✅");
+    toast(isAdmin ? "অ্যাডমিন লগইন সফল ✅" : "লগইন সফল হয়েছে ✅");
   } catch (err) {
     console.error(err);
     if (POPUP_FALLBACK_CODES.includes(err?.code)) {
@@ -834,11 +858,7 @@ document.addEventListener("submit", async (e) => {
 
 onAuthStateChanged(auth, async (user) => {
   isAdmin = isAdminUser(user);
-  if (user && !isAdmin && view === "account") {
-    authMsg = "এই Google অ্যাকাউন্টটি অ্যাডমিন নয়। শুধু দোকানের মালিক প্রবেশ করতে পারবেন।";
-  } else if (isAdmin) {
-    authMsg = "";
-  }
+  if (user) authMsg = "";
   try {
     await db.load();
     render();
