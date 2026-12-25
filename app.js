@@ -398,15 +398,22 @@ const pic = (img, icon = "📦", cls = "") => (safeImg(img)
 
 const catIcon = (id) => cats.find((c) => c.id === id)?.icon || "📦";
 
-const card = (p) => `<div class="card">
+const safeUrl = (v) => (/^https?:\/\/\S+$/i.test(String(v || "").trim()) ? String(v).trim() : "");
+
+const card = (p) => {
+  const aff = safeUrl(p.affiliateLink);
+  return `<div class="card">
   <div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer">${pic(p.image, catIcon(p.category_id))}</div>
   ${p.old_price > p.price ? `<span class="off">${tk(p.old_price - p.price)} ছাড়!</span>` : ""}
   <button class="heart" data-a="fav" data-id="${esc(p.id)}" aria-label="পছন্দ">${favs.includes(p.id) ? "♥" : "♡"}</button>
   <div style="flex:1">${esc(p.name)}</div>
   <div class="price"><b>${tk(p.price)}</b>${p.old_price > p.price ? `<s>${tk(p.old_price)}</s>` : ""}</div>
-  ${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
-  ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}
+  ${aff
+    ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
+    : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
+  ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}
 </div>`;
+};
 
 const grid = (list, empty = "কোনো পণ্য পাওয়া যায়নি") => (list.length
   ? `<div class="grid">${list.map(card).join("")}</div>`
@@ -441,11 +448,14 @@ const pages = {
   product: () => {
     const p = prods.find((x) => x.id === arg);
     if (!p) return pages.all();
+    const aff = safeUrl(p.affiliateLink);
     return `<div class="box">${safeImg(p.image) ? `<img src="${esc(safeImg(p.image))}" alt="" style="width:100%;border-radius:12px">` : pic("", catIcon(p.category_id))}
       <h2>${esc(p.name)}</h2><div class="price"><b>${tk(p.price)}</b>${p.old_price > p.price ? `<s>${tk(p.old_price)}</s>` : ""}</div>
       <p style="white-space:pre-wrap">${esc(p.description)}</p>
-      ${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
-      ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}</div>`;
+      ${aff
+        ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
+        : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
+      ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}</div>`;
   },
 
   cart: () => {
@@ -513,6 +523,7 @@ const panels = {
       ${field("বিক্রয় মূল্য (৳)", "price", p.price ?? "", 'type="number" min="0" step="any" required')}
       ${field("আগের দাম (ছাড় দেখাতে চাইলে)", "old_price", p.old_price || "", 'type="number" min="0" step="any"')}
       <label>বিবরণ<textarea name="description" rows="3" maxlength="1000">${esc(p.description)}</textarea></label>
+      ${field("Daraz Affiliate Link (Optional)", "affiliateLink", p.affiliateLink ?? "", 'type="url" maxlength="2048" placeholder="https://www.daraz.com.bd/..."')}
       <label>স্টক<select name="in_stock"><option value="1">আছে</option><option value="0" ${p.in_stock ? "" : "selected"}>নেই</option></select></label>
       <button class="btn">সেভ করুন</button>${editing ? `<button type="button" class="btn alt" data-a="cancel">বাতিল</button>` : ""}</form>
     <div class="box">${prods.map((x) => listRow("lt_products", x, tk(x.price) + (x.in_stock ? "" : " · স্টকে নেই"), catIcon(x.category_id))).join("") || "কোনো পণ্য নেই"}</div>`;
@@ -688,6 +699,7 @@ document.addEventListener("submit", async (e) => {
           price: Number(d.price),
           old_price: Number(d.old_price || 0),
           description: d.description || "",
+          affiliateLink: safeUrl(d.affiliateLink),
           in_stock: d.in_stock === "1",
         }
         : { name: d.name, icon: d.icon || "📦" };
