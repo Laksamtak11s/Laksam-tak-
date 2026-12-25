@@ -87,6 +87,7 @@ let isAdmin = false;
 let authMsg = "";
 let tab = "dash";
 let editing = null;
+let draftImgs = [];
 let waLink = "";
 
 const isAdminUser = (u) => !!u && u.email === ADMIN_EMAIL && u.emailVerified === true;
@@ -399,11 +400,18 @@ const pic = (img, icon = "📦", cls = "") => (safeImg(img)
 const catIcon = (id) => cats.find((c) => c.id === id)?.icon || "📦";
 
 const safeUrl = (v) => (/^https?:\/\/\S+$/i.test(String(v || "").trim()) ? String(v).trim() : "");
+const prodImgs = (p) => {
+  const arr = Array.isArray(p?.images) ? p.images.map(safeImg).filter(Boolean) : [];
+  if (arr.length) return arr.slice(0, 5);
+  const single = safeImg(p?.image);
+  return single ? [single] : [];
+};
 
 const card = (p) => {
   const aff = safeUrl(p.affiliateLink);
+  const imgs = prodImgs(p);
   return `<div class="card">
-  <div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer">${pic(p.image, catIcon(p.category_id))}</div>
+  <div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer;position:relative">${pic(imgs[0], catIcon(p.category_id))}${imgs.length > 1 ? `<span class="imgcnt">📷 ${imgs.length}</span>` : ""}</div>
   ${p.old_price > p.price ? `<span class="off">${tk(p.old_price - p.price)} ছাড়!</span>` : ""}
   <button class="heart" data-a="fav" data-id="${esc(p.id)}" aria-label="পছন্দ">${favs.includes(p.id) ? "♥" : "♡"}</button>
   <div style="flex:1">${esc(p.name)}</div>
@@ -449,7 +457,14 @@ const pages = {
     const p = prods.find((x) => x.id === arg);
     if (!p) return pages.all();
     const aff = safeUrl(p.affiliateLink);
-    return `<div class="box">${safeImg(p.image) ? `<img src="${esc(safeImg(p.image))}" alt="" style="width:100%;border-radius:12px">` : pic("", catIcon(p.category_id))}
+    const imgs = prodImgs(p);
+    const mediaHtml = !imgs.length
+      ? pic("", catIcon(p.category_id))
+      : imgs.length === 1
+        ? `<img src="${esc(imgs[0])}" alt="" style="width:100%;border-radius:12px">`
+        : `<div class="pgal" id="pgal">${imgs.map((src) => `<img src="${esc(src)}" alt="">`).join("")}</div>
+           <div class="pthumbs">${imgs.map((src, i) => `<img src="${esc(src)}" alt="" class="${i === 0 ? "on" : ""}" data-a="pimg" data-n="${i}">`).join("")}</div>`;
+    return `<div class="box">${mediaHtml}
       <h2>${esc(p.name)}</h2><div class="price"><b>${tk(p.price)}</b>${p.old_price > p.price ? `<s>${tk(p.old_price)}</s>` : ""}</div>
       <p style="white-space:pre-wrap">${esc(p.description)}</p>
       ${aff
@@ -516,8 +531,10 @@ const panels = {
 
   products: () => {
     const p = prods.find((x) => x.id === editing) || { in_stock: true };
+    const thumbsHtml = draftImgs.map((src, i) => `<div class="pimg-item"><img src="${esc(src)}" alt=""><button type="button" data-a="rmpimg" data-n="${i}" aria-label="মুছুন">×</button></div>`).join("");
     return `<form class="box" id="product"><h3>${editing ? "পণ্য সম্পাদনা" : "নতুন পণ্য যোগ করুন"}</h3>
-      ${picker("image", p.image, "📷 গ্যালারি থেকে ছবি")}
+      <label>📷 গ্যালারি থেকে ছবি (সর্বোচ্চ ৫টি · <span id="pimgCount">${draftImgs.length}</span>/৫)<input type="file" accept="image/*" name="images" multiple></label>
+      <div class="pimgs" id="pimgsPreview">${thumbsHtml}</div>
       ${field("পণ্যের নাম", "name", p.name ?? "", "required maxlength=\"150\"")}
       <label>ক্যাটাগরি<select name="category_id"><option value="">ক্যাটাগরি বেছে নিন</option>${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === p.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
       ${field("বিক্রয় মূল্য (৳)", "price", p.price ?? "", 'type="number" min="0" step="any" required')}
@@ -640,28 +657,62 @@ async function googleAdminLogin() {
   }
 }
 
+function refreshDraftImgsUI() {
+  const box = $("#pimgsPreview");
+  const cnt = $("#pimgCount");
+  if (cnt) cnt.textContent = String(draftImgs.length);
+  if (box) {
+    box.innerHTML = draftImgs.map((src, i) => `<div class="pimg-item"><img src="${esc(src)}" alt=""><button type="button" data-a="rmpimg" data-n="${i}" aria-label="মুছুন">×</button></div>`).join("");
+  }
+}
+
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-a]");
   if (!el) return;
   const { a, id, v, n, t } = el.dataset;
-  if (a === "go") go(v);
+  if (a === "go") { draftImgs = []; go(v); }
   else if (a === "cat") go("all", id);
   else if (a === "open") go("product", id);
+  else if (a === "pimg") {
+    const gal = $("#pgal");
+    const idx = Number(n);
+    if (gal && gal.children[idx]) gal.children[idx].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    document.querySelectorAll(".pthumbs img").forEach((im, i) => im.classList.toggle("on", i === idx));
+  }
+  else if (a === "rmpimg") { draftImgs.splice(Number(n), 1); refreshDraftImgsUI(); }
   else if (a === "add") { cart[id] = Math.min(99, (cart[id] || 0) + 1); ls.set("cart", cart); render(); toast("ঝুড়িতে যোগ হয়েছে"); }
   else if (a === "buy") { cart[id] = cart[id] || 1; ls.set("cart", cart); go("cart"); }
   else if (a === "qty") { cart[id] = Math.min(99, (cart[id] || 0) + Number(n)); if (cart[id] <= 0) delete cart[id]; ls.set("cart", cart); render(); }
   else if (a === "fav") { favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; ls.set("favs", favs); render(); }
-  else if (a === "tab") { tab = v; editing = null; run(async () => {}); }
-  else if (a === "edit") { editing = id; render(); scrollTo(0, 0); }
-  else if (a === "cancel") { editing = null; render(); }
+  else if (a === "tab") { tab = v; editing = null; draftImgs = []; run(async () => {}); }
+  else if (a === "edit") {
+    editing = id;
+    draftImgs = tab === "products" ? prodImgs(prods.find((x) => x.id === id)) : [];
+    render();
+    scrollTo(0, 0);
+  }
+  else if (a === "cancel") { editing = null; draftImgs = []; render(); }
   else if (a === "del") { if (sure(el)) run(() => db.remove(t, id), "মুছে ফেলা হয়েছে"); }
   else if (a === "delbanner") { if (sure(el)) run(() => db.settings({ ...S, banners: S.banners.filter((_, i) => i !== Number(n)) }), "মুছে ফেলা হয়েছে"); }
   else if (a === "glogin") { await googleAdminLogin(); }
   else if (a === "seed") { run(() => db.seedDemo(), "নমুনা ক্যাটাগরি ও পণ্য যোগ হয়েছে ✅"); }
-  else if (a === "logout") { await signOut(auth); isAdmin = false; orders = []; authMsg = ""; go("home"); }
+  else if (a === "logout") { await signOut(auth); isAdmin = false; orders = []; authMsg = ""; draftImgs = []; go("home"); }
 });
 
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
+  if (e.target.name === "images" && e.target.closest("#product")) {
+    const files = [...(e.target.files || [])];
+    if (!files.length) return;
+    if (draftImgs.length >= 5) { toast("সর্বোচ্চ ৫টি ছবি যোগ করা যাবে"); e.target.value = ""; return; }
+    toast("ছবি যোগ হচ্ছে…");
+    for (const file of files) {
+      if (draftImgs.length >= 5) { toast("সর্বোচ্চ ৫টি ছবি যোগ করা হয়েছে"); break; }
+      try { draftImgs.push(await shrink(file, 720, 120000)); } catch (err) { toast(err.message || "ছবি পড়া যায়নি"); }
+    }
+    e.target.value = "";
+    refreshDraftImgsUI();
+    return;
+  }
   if (e.target.name === "payment") {
     const m = e.target.value;
     const num = S[m];
@@ -689,25 +740,35 @@ document.addEventListener("submit", async (e) => {
       go("done", no);
       if (waLink && window.self === window.top) location.href = waLink;
       db.load().catch(() => {});
-    } else if (f.id === "product" || f.id === "category") {
+    } else if (f.id === "product") {
       toast("সেভ হচ্ছে…");
-      const colName = f.id === "product" ? "lt_products" : "lt_categories";
-      const row = f.id === "product"
-        ? {
-          name: d.name,
-          category_id: d.category_id || "",
-          price: Number(d.price),
-          old_price: Number(d.old_price || 0),
-          description: d.description || "",
-          affiliateLink: safeUrl(d.affiliateLink),
-          in_stock: d.in_stock === "1",
-        }
-        : { name: d.name, icon: d.icon || "📦" };
+      const imgs = draftImgs.slice(0, 5);
+      const row = {
+        name: d.name,
+        category_id: d.category_id || "",
+        price: Number(d.price),
+        old_price: Number(d.old_price || 0),
+        description: d.description || "",
+        affiliateLink: safeUrl(d.affiliateLink),
+        in_stock: d.in_stock === "1",
+        image: imgs[0] || "",
+        images: imgs,
+      };
+      if (editing) row.id = editing;
+      await db.save("lt_products", row);
+      editing = null;
+      draftImgs = [];
+      await db.load();
+      render();
+      toast("সেভ হয়েছে ✅");
+    } else if (f.id === "category") {
+      toast("সেভ হচ্ছে…");
+      const row = { name: d.name, icon: d.icon || "📦" };
       const img = await fileFrom(f, "image", 800, 300000);
       if (img) row.image = img;
       else if (!editing) row.image = "";
       if (editing) row.id = editing;
-      await db.save(colName, row);
+      await db.save("lt_categories", row);
       editing = null;
       await db.load();
       render();
