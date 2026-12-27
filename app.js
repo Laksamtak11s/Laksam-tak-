@@ -3,7 +3,7 @@ import {
   getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  initializeFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -29,7 +29,7 @@ const firebaseConfig = {
 };
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
-const fsDb = initializeFirestore(fbApp, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
+const fsDb = getFirestore(fbApp, firebaseConfig.firestoreDatabaseId);
 
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -211,6 +211,7 @@ async function writeFastCache(data) {
 
 let autoSyncRan = false;
 let firestoreHasData = false;
+let isLoading = true;
 
 /* ---------- Firestore Data Layer ---------- */
 const db = {
@@ -525,8 +526,8 @@ const pages = {
     ? S.banners.map((b) => `<img src="${esc(safeImg(b))}" alt="অফার">`).join("")
     : `<div class="hero"><h1>ঘরে বসে বাজার করুন</h1><p>অর্ডার করুন, পৌঁছে দেওয়ার দায়িত্ব আমাদের</p></div>`}</div>
     <div class="title">সব ক্যাটাগরি</div>
-    <div class="cats">${cats.map((c) => `<div class="cat" data-a="cat" data-id="${esc(c.id)}">${pic(c.image, c.icon || "📦")}<span>${esc(c.name)}</span></div>`).join("") || `<p class="muted" style="grid-column:1/-1;text-align:center">শীঘ্রই ক্যাটাগরি আসছে</p>`}</div>
-    <h3 class="sec">জনপ্রিয় পণ্য</h3>${grid(prods.slice(0, 20), "শীঘ্রই পণ্য আসছে")}`,
+    <div class="cats">${cats.map((c) => `<div class="cat" data-a="cat" data-id="${esc(c.id)}">${pic(c.image, c.icon || "📦")}<span>${esc(c.name)}</span></div>`).join("") || `<p class="muted" style="grid-column:1/-1;text-align:center">${isLoading ? "ক্যাটাগরি লোড হচ্ছে…" : "শীঘ্রই ক্যাটাগরি আসছে"}</p>`}</div>
+    <h3 class="sec">জনপ্রিয় পণ্য</h3>${grid(prods.slice(0, 20), isLoading ? "পণ্য লোড হচ্ছে…" : "শীঘ্রই পণ্য আসছে")}`,
 
   all: () => `<h3 class="sec">${esc(arg ? cats.find((c) => c.id === arg)?.name : "সব পণ্য")}</h3>${grid(prods.filter((p) => !arg || p.category_id === arg))}`,
 
@@ -957,15 +958,17 @@ document.addEventListener("submit", async (e) => {
     S = { ...DEFAULTS, ...(cached.S || {}), banners: Array.isArray(cached.S?.banners) ? cached.S.banners : [] };
     if (Array.isArray(cached.cats) && cached.cats.length) cats = cached.cats;
     if (Array.isArray(cached.prods) && cached.prods.length) prods = cached.prods;
+    isLoading = false;
   }
   render();
   try {
     await db.load(true);
-    render();
   } catch (e) {
     console.error(e);
     if (!cats.length) cats = DEFAULT_CATS;
     if (!prods.length) prods = DEFAULT_PRODS;
+  } finally {
+    isLoading = false;
     render();
   }
 })();
