@@ -16,7 +16,17 @@ if (standaloneUrl.hostname === "127.0.0.1") {
 const ADMIN_EMAIL = "rkha04213@gmail.com";
 const SHOP_WHATSAPP = "01745885098";
 
-const firebaseConfig = await (await fetch("./firebase-applet-config.json")).json();
+const firebaseConfig = {
+  apiKey: "AIzaSyBIvZSKivhVzSfBvsxgzJ5bUlokFuQ3vo4",
+  appId: "1:888156848499:web:a4120f5982ad58ae4b8506",
+  authDomain: "hidef-repeater-htpdm.firebaseapp.com",
+  messagingSenderId: "888156848499",
+  projectId: "hidef-repeater-htpdm",
+  projectNumber: "888156848499",
+  storageBucket: "hidef-repeater-htpdm.firebasestorage.app",
+  version: "2",
+  firestoreDatabaseId: "tak-bd-laksam-db",
+};
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 const fsDb = initializeFirestore(fbApp, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
@@ -162,43 +172,49 @@ function readOldIDB() {
   });
 }
 
+function openFastCache() {
+  return new Promise((res) => {
+    try {
+      const req = indexedDB.open("lsb_fast_cache", 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("c")) req.result.createObjectStore("c"); };
+      req.onerror = () => res(null);
+      req.onsuccess = () => res(req.result);
+    } catch { res(null); }
+  });
+}
+async function readFastCache() {
+  const idb = await openFastCache();
+  if (!idb) return null;
+  return new Promise((res) => {
+    try {
+      const g = idb.transaction("c").objectStore("c").get("shop");
+      g.onsuccess = () => res(g.result || null);
+      g.onerror = () => res(null);
+    } catch { res(null); }
+  });
+}
+async function writeFastCache(data) {
+  const idb = await openFastCache();
+  if (!idb) return;
+  try {
+    const clean = (arr) => arr.map((x) => {
+      const o = { ...x };
+      delete o.createdAt;
+      delete o.updatedAt;
+      return o;
+    });
+    const sClean = { ...data.S };
+    delete sClean.updatedAt;
+    idb.transaction("c", "readwrite").objectStore("c").put({ S: sClean, cats: clean(data.cats), prods: clean(data.prods) }, "shop");
+  } catch {}
+}
+
 let autoSyncRan = false;
 let firestoreHasData = false;
 
 /* ---------- Firestore Data Layer ---------- */
 const db = {
-  async load() {
-    try {
-      const [sSnap, cSnap, pSnap] = await Promise.all([
-        getDoc(doc(fsDb, "lt_settings", "main")),
-        getDocs(collection(fsDb, "lt_categories")),
-        getDocs(collection(fsDb, "lt_products")),
-      ]);
-      const rawS = sSnap.exists() ? sSnap.data() : {};
-      S = { ...DEFAULTS, ...rawS, banners: Array.isArray(rawS.banners) ? rawS.banners : [] };
-      const fsCats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-      const fsProds = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-
-      firestoreHasData = fsCats.length > 0 || fsProds.length > 0;
-      if (firestoreHasData) {
-        cats = fsCats;
-        prods = fsProds;
-      } else {
-        const old = await readOldIDB();
-        cats = old?.cats?.length ? old.cats : DEFAULT_CATS;
-        prods = old?.prods?.length ? old.prods : DEFAULT_PRODS;
-        if (isAdmin && !autoSyncRan) {
-          autoSyncRan = true;
-          await this.syncInitialToFirestore(cats, prods, old?.settings);
-          return this.load();
-        }
-      }
-    } catch (err) {
-      handleFirestoreError(err, "list", "lt_settings/lt_categories/lt_products");
-    }
-
+  async loadOrders() {
     if (isAdmin) {
       try {
         const oSnap = await getDocs(collection(fsDb, "lt_orders"));
@@ -220,6 +236,53 @@ const db = {
     } else {
       orders = [];
     }
+  },
+
+  async load(progressive = false) {
+    try {
+      const sP = getDoc(doc(fsDb, "lt_settings", "main"));
+      const cP = getDocs(collection(fsDb, "lt_categories"));
+      const pP = getDocs(collection(fsDb, "lt_products"));
+
+      if (progressive) {
+        Promise.all([sP, cP]).then(([sSnap, cSnap]) => {
+          const rawS = sSnap.exists() ? sSnap.data() : {};
+          S = { ...DEFAULTS, ...rawS, banners: Array.isArray(rawS.banners) ? rawS.banners : [] };
+          const fsCats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+          if (fsCats.length) cats = fsCats;
+          render();
+        }).catch(() => {});
+      }
+
+      const [sSnap, cSnap, pSnap] = await Promise.all([sP, cP, pP]);
+      const rawS = sSnap.exists() ? sSnap.data() : {};
+      S = { ...DEFAULTS, ...rawS, banners: Array.isArray(rawS.banners) ? rawS.banners : [] };
+      const fsCats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+      const fsProds = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+
+      firestoreHasData = fsCats.length > 0 || fsProds.length > 0;
+      if (firestoreHasData) {
+        cats = fsCats;
+        prods = fsProds;
+        writeFastCache({ S, cats, prods });
+      } else {
+        const old = await readOldIDB();
+        cats = old?.cats?.length ? old.cats : DEFAULT_CATS;
+        prods = old?.prods?.length ? old.prods : DEFAULT_PRODS;
+        if (isAdmin && !autoSyncRan) {
+          autoSyncRan = true;
+          await this.syncInitialToFirestore(cats, prods, old?.settings);
+          return this.load(false);
+        }
+      }
+    } catch (err) {
+      handleFirestoreError(err, "list", "lt_settings/lt_categories/lt_products");
+    }
+
+    await this.loadOrders();
   },
 
   async syncInitialToFirestore(srcCats, srcProds, oldSettings) {
@@ -887,17 +950,33 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
-onAuthStateChanged(auth, async (user) => {
-  isAdmin = isAdminUser(user);
-  if (user) authMsg = "";
+/* ---------- Instant Boot (0ms white screen) ---------- */
+(async () => {
+  const cached = await readFastCache();
+  if (cached) {
+    S = { ...DEFAULTS, ...(cached.S || {}), banners: Array.isArray(cached.S?.banners) ? cached.S.banners : [] };
+    if (Array.isArray(cached.cats) && cached.cats.length) cats = cached.cats;
+    if (Array.isArray(cached.prods) && cached.prods.length) prods = cached.prods;
+  }
+  render();
   try {
-    await db.load();
+    await db.load(true);
     render();
   } catch (e) {
     console.error(e);
     if (!cats.length) cats = DEFAULT_CATS;
     if (!prods.length) prods = DEFAULT_PRODS;
     render();
-    toast("ইন্টারনেট সংযোগ দুর্বল — পেজটি রিলোড করুন");
+  }
+})();
+
+onAuthStateChanged(auth, async (user) => {
+  isAdmin = isAdminUser(user);
+  if (user) authMsg = "";
+  try {
+    await db.loadOrders();
+    render();
+  } catch (e) {
+    console.error(e);
   }
 });
