@@ -3,7 +3,7 @@ import {
   getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  initializeFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, query, where,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -19,7 +19,7 @@ const SHOP_WHATSAPP = "01745885098";
 const firebaseConfig = await (await fetch("./firebase-applet-config.json")).json();
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
-const fsDb = getFirestore(fbApp, firebaseConfig.firestoreDatabaseId);
+const fsDb = initializeFirestore(fbApp, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
 
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -895,6 +895,9 @@ onAuthStateChanged(auth, async (user) => {
     render();
   } catch (e) {
     console.error(e);
-    $("#app").innerHTML = `<p class="center">সাইট লোড করা যায়নি। পেজটি রিলোড করুন।</p>`;
+    if (!cats.length) cats = DEFAULT_CATS;
+    if (!prods.length) prods = DEFAULT_PRODS;
+    render();
+    toast("ইন্টারনেট সংযোগ দুর্বল — পেজটি রিলোড করুন");
   }
 });
