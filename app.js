@@ -403,7 +403,7 @@ async function fileFrom(form, name, max, maxBytes) {
 
 /* ---------- Storefront views ---------- */
 const pic = (img, icon = "📦", cls = "") => (safeImg(img)
-  ? `<img class="pic ${cls}" src="${esc(safeImg(img))}" alt="" loading="lazy">`
+  ? `<img class="pic ${cls}" src="${esc(safeImg(img))}" alt="" loading="lazy" decoding="async">`
   : `<div class="pic ${cls}">${esc(icon)}</div>`);
 
 const catIcon = (id) => cats.find((c) => c.id === id)?.icon || "📦";
@@ -640,9 +640,40 @@ function startBannerAutoSlide() {
   bannerTimer = setInterval(step, 3500);
 }
 
+function updatePageSEO() {
+  const baseName = S.name || "Laksam TAK";
+  let title = `${baseName} (লাকসাম TAK) — ${S.tagline || "লাকসামের বিশ্বস্ত অনলাইন শপ"}`;
+  let desc = `${baseName} — লাকসাম, কুমিল্লার বিশ্বস্ত অনলাইন শপ। ঘরে বসে অর্ডার করুন, দ্রুত হোম ডেলিভারি পান।`;
+  if (view === "all") {
+    const catName = arg ? cats.find((c) => c.id === arg)?.name : "সব পণ্য";
+    title = `${catName || "সব পণ্য"} | ${baseName}`;
+    desc = `${baseName}-এ ${catName || "সব পণ্য"} দেখুন ও ঘরে বসে অর্ডার করুন।`;
+  } else if (view === "product") {
+    const p = prods.find((x) => x.id === arg);
+    if (p) {
+      title = `${p.name} (${tk(p.price)}) | ${baseName}`;
+      desc = `${p.name} — দাম ${tk(p.price)}। ${(p.description || "").slice(0, 120)} ${baseName}-এ অর্ডার করুন।`;
+    }
+  } else if (view === "search") {
+    title = `"${queryText}" খোঁজার ফলাফল | ${baseName}`;
+  } else if (view === "favs") {
+    title = `পছন্দের পণ্য | ${baseName}`;
+  } else if (view === "cart") {
+    title = `অর্ডার ও ঝুড়ি | ${baseName}`;
+  } else if (view === "account") {
+    title = isAdmin ? `অ্যাডমিন প্যানেল | ${baseName}` : `লগইন ও অ্যাকাউন্ট | ${baseName}`;
+  }
+  document.title = title;
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) metaDesc.setAttribute("content", desc);
+  if (typeof window.gtag === "function" && window.GA_MEASUREMENT_ID) {
+    window.gtag("event", "page_view", { page_title: title, page_path: `/${view}${arg ? "/" + arg : ""}` });
+  }
+}
+
 /* ---------- Render & Events ---------- */
 function render() {
-  document.title = `${S.name} — ${S.tagline}`;
+  updatePageSEO();
   document.documentElement.style.setProperty("--c", /^#[0-9a-f]{6}$/i.test(S.color) ? S.color : DEFAULTS.color);
   $("#app").innerHTML = (view === "account" ? "" : header()) + pages[view]() +
     (view === "home" && S.phone ? `<p class="center">📞 <a href="tel:${esc(S.phone)}">${esc(S.phone)}</a></p>` : "");
