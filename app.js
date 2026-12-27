@@ -766,7 +766,8 @@ async function run(fn, ok) {
     if (ok) toast(ok);
   } catch (e) {
     console.error(e);
-    toast("সমস্যা: " + (e?.message || e));
+    const msg = String(e?.message || e);
+    toast(msg.includes("Quota limit") ? "আজকের ফ্রি ডাটাবেস লিমিট শেষ হয়েছে — দৈনিক রিসেটের পর আবার চালু হবে" : "সমস্যা: " + msg);
   }
 }
 
@@ -829,7 +830,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "buy") { cart[id] = cart[id] || 1; ls.set("cart", cart); go("cart"); }
   else if (a === "qty") { cart[id] = Math.min(99, (cart[id] || 0) + Number(n)); if (cart[id] <= 0) delete cart[id]; ls.set("cart", cart); render(); }
   else if (a === "fav") { favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; ls.set("favs", favs); render(); }
-  else if (a === "tab") { tab = v; editing = null; draftImgs = []; run(async () => {}); }
+  else if (a === "tab") { tab = v; editing = null; draftImgs = []; render(); }
   else if (a === "edit") {
     editing = id;
     draftImgs = tab === "products" ? prodImgs(prods.find((x) => x.id === id)) : [];
