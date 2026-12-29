@@ -502,7 +502,7 @@ const card = (p) => {
     ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
     : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
   ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}
-  <button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button>
+  ${isAdmin ? `<button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button>` : ""}
 </div>`;
 };
 
@@ -563,7 +563,7 @@ const pages = {
         ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
         : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
       ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}
-      <button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button></div>`;
+      ${isAdmin ? `<button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button>` : ""}</div>`;
   },
 
   cart: () => {
@@ -824,21 +824,27 @@ function refreshDraftImgsUI() {
 }
 
 async function shareProduct(id) {
+  if (!isAdmin) return;
   const p = prods.find((x) => x.id === id);
   if (!p) return;
   const url = `${location.origin}${location.pathname}?product=${encodeURIComponent(p.id)}`;
-  const text = `${p.name} — দাম ${tk(p.price)} | ${S.name}`;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: p.name, text, url });
-      return;
-    } catch (err) {
-      if (err?.name === "AbortError") return;
-    }
-  }
   try {
-    await navigator.clipboard.writeText(`${text}\n${url}`);
-    toast("প্রোডাক্টের লিংক কপি হয়েছে! এখন Facebook বা WhatsApp-এ শেয়ার করুন ✅");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      toast("প্রোডাক্টের লিংক কপি হয়েছে ✅");
+      return;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = url;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;opacity:0;left:-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    toast("প্রোডাক্টের লিংক কপি হয়েছে ✅");
   } catch {
     toast("লিংক: " + url);
   }
