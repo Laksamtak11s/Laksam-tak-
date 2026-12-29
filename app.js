@@ -212,6 +212,13 @@ async function writeFastCache(data) {
 let autoSyncRan = false;
 let firestoreHasData = false;
 let isLoading = true;
+let themeReady = false;
+
+function revealStore() {
+  themeReady = true;
+  document.body.classList.remove("loading");
+  try { if (/^#[0-9a-f]{6}$/i.test(S.color)) localStorage.setItem("lsb_theme_color", S.color); } catch {}
+}
 
 /* ---------- Firestore Data Layer ---------- */
 const db = {
@@ -252,6 +259,7 @@ const db = {
           const fsCats = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
           if (fsCats.length) cats = fsCats;
+          revealStore();
           render();
         }).catch(() => {});
       }
@@ -952,7 +960,7 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
-/* ---------- Instant Boot (0ms white screen) ---------- */
+/* ---------- Boot without old-theme flash ---------- */
 (async () => {
   const cached = await readFastCache();
   if (cached) {
@@ -960,8 +968,9 @@ document.addEventListener("submit", async (e) => {
     if (Array.isArray(cached.cats) && cached.cats.length) cats = cached.cats;
     if (Array.isArray(cached.prods) && cached.prods.length) prods = cached.prods;
     isLoading = false;
+    revealStore();
+    render();
   }
-  render();
   try {
     await db.load(true);
   } catch (e) {
@@ -970,6 +979,7 @@ document.addEventListener("submit", async (e) => {
     if (!prods.length) prods = DEFAULT_PRODS;
   } finally {
     isLoading = false;
+    revealStore();
     render();
   }
 })();
@@ -979,7 +989,7 @@ onAuthStateChanged(auth, async (user) => {
   if (user) authMsg = "";
   try {
     await db.loadOrders();
-    render();
+    if (themeReady) render();
   } catch (e) {
     console.error(e);
   }
