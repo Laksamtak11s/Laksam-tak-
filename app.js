@@ -90,8 +90,9 @@ let prods = [];
 let orders = [];
 let cart = ls.get("cart", {});
 let favs = ls.get("favs", []);
-let view = "home";
-let arg = null;
+const initProdId = new URLSearchParams(location.search).get("product");
+let view = initProdId ? "product" : "home";
+let arg = initProdId || null;
 let queryText = "";
 let isAdmin = false;
 let authMsg = "";
@@ -501,6 +502,7 @@ const card = (p) => {
     ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
     : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
   ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}
+  <button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button>
 </div>`;
 };
 
@@ -560,7 +562,8 @@ const pages = {
       ${aff
         ? `<a class="btn" href="${esc(aff)}" target="_blank" rel="noopener noreferrer">Buy on Daraz</a>`
         : `${p.in_stock ? `<button class="btn wa" data-a="buy" data-id="${esc(p.id)}">📲 অর্ডার করুন</button>` : `<button class="btn" disabled>স্টকে নেই</button>`}
-      ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}</div>`;
+      ${p.in_stock ? `<button class="btn alt" data-a="add" data-id="${esc(p.id)}">ঝুড়িতে নিন</button>` : ""}`}
+      <button class="btn alt" data-a="share" data-id="${esc(p.id)}">📤 শেয়ার</button></div>`;
   },
 
   cart: () => {
@@ -820,6 +823,27 @@ function refreshDraftImgsUI() {
   }
 }
 
+async function shareProduct(id) {
+  const p = prods.find((x) => x.id === id);
+  if (!p) return;
+  const url = `${location.origin}${location.pathname}?product=${encodeURIComponent(p.id)}`;
+  const text = `${p.name} — দাম ${tk(p.price)} | ${S.name}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: p.name, text, url });
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast("প্রোডাক্টের লিংক কপি হয়েছে! এখন Facebook বা WhatsApp-এ শেয়ার করুন ✅");
+  } catch {
+    toast("লিংক: " + url);
+  }
+}
+
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-a]");
   if (!el) return;
@@ -827,6 +851,7 @@ document.addEventListener("click", async (e) => {
   if (a === "go") { draftImgs = []; go(v); }
   else if (a === "cat") go("all", id);
   else if (a === "open") go("product", id);
+  else if (a === "share") { await shareProduct(id); }
   else if (a === "pimg") {
     const gal = $("#pgal");
     const idx = Number(n);
