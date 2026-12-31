@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/Laksam-tak-/assistant/sw.js', { scope: '/Laksam-tak-/assistant/' })})}
